@@ -53,8 +53,9 @@ export function parseTransferReceipt(value: unknown): TransferReceipt {
     || !TRANSFER_TOKEN_PATTERN.test(data.downloadPath.slice(prefix.length))
     || typeof data.revokeToken !== 'string' || !TRANSFER_TOKEN_PATTERN.test(data.revokeToken)
     || !Number.isSafeInteger(data.fileSize) || Number(data.fileSize) < 0
-    || !Number.isSafeInteger(data.expiresAt) || Number(data.expiresAt) <= 0) {
+    || !Number.isSafeInteger(data.createdAt) || Number(data.createdAt) <= 0
+    || !Number.isSafeInteger(data.expiresAt) || Number(data.expiresAt) <= Number(data.createdAt)) {
     throw new Error('文件服务返回了无效的下载凭据。')
   }
-  return new TransferReceipt(validateTransferFileName(data.fileName), Number(data.fileSize), Number(data.expiresAt), data.downloadPath, data.revokeToken)
+  return new TransferReceipt(validateTransferFileName(data.fileName), Number(data.fileSize), Number(data.createdAt), Number(data.expiresAt), data.downloadPath, data.revokeToken)
 }

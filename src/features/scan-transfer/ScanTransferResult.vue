@@ -11,7 +11,7 @@ const state = props.transfer.state
 const remaining = computed(
   /** @returns 当前文件剩余有效期的分秒文本。 */
   () => {
-    const seconds = Math.max(0, Math.ceil(((state.receipt?.expiresAt ?? state.now) - state.now) / MILLISECONDS_PER_SECOND))
+    const seconds = Math.max(0, Math.ceil(state.remainingMs / MILLISECONDS_PER_SECOND))
     return `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, '0')}`
   })
 

@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdtemp, readdir, rm, rmdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { request as httpRequest } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { TRANSFER_API_PATH, TRANSFER_FILENAME_HEADER, TRANSFER_REVOKE_HEADER, TransferHttpStatus } from '../shared/scan-transfer/constants.ts'
@@ -24,6 +25,10 @@ const TEST_SHORT_RETENTION_MS = 50
 const TEST_EXPIRY_WAIT_MS = 100
 /** 允许使用文件服务的测试网页来源。 */
 const TEST_ORIGIN = 'https://toolbox.example'
+/** 等待真实文件系统事件处理完成的最大检查次数。 */
+const TEST_STORAGE_CHECK_ATTEMPTS = 50
+/** 文件系统状态检查间隔，单位：毫秒。 */
+const TEST_STORAGE_CHECK_INTERVAL_MS = 20
 
 /** 一次集成测试使用的独立服务与专用目录。 */
 class TransferFixture {
@@ -97,6 +102,20 @@ async function stopServer(server) {
   await closed
 }
 
+/**
+ * 等待异步上传创建或清理磁盘文件，超时显式报告实际状态。
+ * @param fixture 当前测试环境。
+ * @param expectedCount 期望的磁盘文件数。
+ * @returns 达到目标状态时结束的 Promise。
+ */
+async function waitForStoredFileCount(fixture, expectedCount) {
+  for (let attempt = 0; attempt < TEST_STORAGE_CHECK_ATTEMPTS; attempt += 1) {
+    if ((await readdir(fixture.config.storageDirectory)).length === expectedCount) return
+    await delay(TEST_STORAGE_CHECK_INTERVAL_MS)
+  }
+  assert.equal((await readdir(fixture.config.storageDirectory)).length, expectedCount, '临时目录未在预期时间内完成状态更新')
+}
+
 test('扫码即传：上传后无需 Origin 即可按中文原名下载，下载正文与原文件一致',
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
@@ -109,6 +128,7 @@ test('扫码即传：上传后无需 Origin 即可按中文原名下载，下载
     assert.equal(uploaded.headers.get('access-control-allow-origin'), TEST_ORIGIN)
     const receipt = parseTransferReceipt(await uploaded.json())
     assert.equal(receipt.fileSize, content.length)
+    assert.equal(receipt.expiresAt - receipt.createdAt, TEST_RETENTION_MS)
     assert.ok(!receipt.downloadPath.includes(receipt.revokeToken))
     const download = await fetch(`${fixture.baseUrl}${receipt.downloadPath}`)
     assert.equal(download.status, TransferHttpStatus.Ok)
@@ -191,6 +211,25 @@ test('扫码即传：跨域预检可用，关闭后重启仍能下载有效文�
     assert.equal(await (await fetch(`${fixture.baseUrl}${receipt.downloadPath}`)).text(), 'hello phone')
   })
 
+test('扫码即传：文件尚未上传完成时取消连接会删除未完成文件',
+  /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
+  async (context) => {
+    const fixture = await startFixture(context)
+    const request = httpRequest(`${fixture.baseUrl}${TRANSFER_API_PATH}/files`, {
+      method: 'POST', headers: { Origin: TEST_ORIGIN, [TRANSFER_FILENAME_HEADER]: 'cancel.bin' },
+    })
+    request.on('error',
+      /** @param cause 本地取消触发的连接错误。 @returns 无返回值。 */
+      (cause) => { assert.equal(cause.code, 'ECONNRESET') })
+    context.after(
+      /** @returns 无返回值，确保失败路径也不会遗留上传连接。 */
+      () => request.destroy())
+    request.write(new Uint8Array(TEST_MAX_FILE_BYTES))
+    await waitForStoredFileCount(fixture, 1)
+    request.destroy()
+    await waitForStoredFileCount(fixture, 0)
+  })
+
 test('扫码即传：到期后立即拒绝下载并删除磁盘文件',
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
@@ -214,5 +253,5 @@ test('扫码即传：非法配置、外部下载跳转和目录穿越均显式�
   () => {
     assert.throws(() => readTransferServerConfig({ TRANSFER_PORT: 'oops' }), /端口/)
     assert.throws(() => readTransferServerConfig({ TRANSFER_ALLOWED_ORIGINS: 'https://example.com/path' }), /来源/)
-    assert.throws(() => parseTransferReceipt({ fileName: 'test', fileSize: 1, expiresAt: Date.now(), downloadPath: 'https://other.example/file', revokeToken: 'a'.repeat(64) }), /下载凭据/)
+    assert.throws(() => parseTransferReceipt({ fileName: 'test', fileSize: 1, createdAt: Date.now(), expiresAt: Date.now() + TEST_RETENTION_MS, downloadPath: 'https://other.example/file', revokeToken: 'a'.repeat(64) }), /下载凭据/)
   })

@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { MILLISECONDS_PER_SECOND } from '../../../shared/scan-transfer/constants.ts'
 import { validateTransferFileName } from '../../../shared/scan-transfer/validation.ts'
 import { TransferApi } from './api'
+import { TransferCountdown } from './countdown'
 import { resolveTransferOrigin } from './configuration'
 import { TRANSFER_LOOPBACK_HOSTS, TRANSFER_QR_MARGIN, TRANSFER_QR_SIZE_PX, TransferPhase } from './constants'
 import { ScanTransferState, TransferUploadInput, type ScanTransferContext } from './types'
@@ -18,6 +19,7 @@ export function useScanTransfer(): ScanTransferContext {
   let api: TransferApi | null = null
   let uploadController: AbortController | null = null
   let clock: ReturnType<typeof setInterval> | undefined
+  let countdown: TransferCountdown | null = null
   let disposed = false
 
   /** @returns 连接并获取真实服务限制的 Promise。 */
@@ -59,6 +61,8 @@ export function useScanTransfer(): ScanTransferContext {
       state.receipt = null
       state.downloadUrl = ''
       state.qrDataUrl = ''
+      state.remainingMs = 0
+      countdown = null
       state.phase = TransferPhase.Idle
     } catch (cause) {
       state.error = cause instanceof Error ? cause.message : '文件无法使用，请重新选择。'
@@ -90,6 +94,7 @@ export function useScanTransfer(): ScanTransferContext {
     state.receipt = null
     state.downloadUrl = ''
     state.qrDataUrl = ''
+    countdown = null
     state.phase = TransferPhase.Uploading
     const controller = new AbortController()
     uploadController = controller
@@ -100,13 +105,15 @@ export function useScanTransfer(): ScanTransferContext {
       if (disposed) return
       state.receipt = receipt
       state.downloadUrl = new URL(receipt.downloadPath, api.origin).href
-      state.now = Date.now()
+      const receivedAt = performance.now()
+      countdown = new TransferCountdown(receipt.createdAt, receipt.expiresAt, receivedAt)
+      state.remainingMs = countdown.remaining(receivedAt)
       state.phase = TransferPhase.Ready
       await generateQrCode()
     } catch (cause) {
       if (disposed) return
       state.phase = TransferPhase.Idle
-      if (controller.signal.aborted) state.notice = '上传已取消，可以重新选择或上传。'
+      if (controller.signal.aborted) state.notice = '上传请求已停止。若服务已接收文件，文件仍会在有效期结束后删除。'
       else state.error = cause instanceof Error ? cause.message : '上传失败，请重试。'
     } finally {
       uploadController = null
@@ -129,6 +136,8 @@ export function useScanTransfer(): ScanTransferContext {
       state.downloadUrl = ''
       state.receipt = null
       state.file = null
+      state.remainingMs = 0
+      countdown = null
       state.notice = '链接已撤销，文件已删除。可以继续选择新文件。'
     } catch (cause) {
       if (!disposed) state.error = cause instanceof Error ? cause.message : '撤销失败，请重试。'
@@ -152,8 +161,9 @@ export function useScanTransfer(): ScanTransferContext {
 
   /** @returns 无返回值，刷新倒计时并移除到期二维码。 */
   function tick(): void {
-    state.now = Date.now()
-    if (state.phase === TransferPhase.Ready && state.receipt && state.receipt.expiresAt <= state.now) {
+    if (state.phase !== TransferPhase.Ready || !countdown) return
+    state.remainingMs = countdown.remaining(performance.now())
+    if (state.remainingMs <= 0) {
       state.phase = TransferPhase.Expired
       state.qrDataUrl = ''
       state.downloadUrl = ''

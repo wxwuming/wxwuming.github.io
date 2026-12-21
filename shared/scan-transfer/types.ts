@@ -25,6 +25,8 @@ export class TransferReceipt {
   readonly fileName: string
   /** 文件大小，单位：字节。 */
   readonly fileSize: number
+  /** 文件完成接收时的服务端时间，单位：Unix 毫秒，用于无时钟同步的倒计时。 */
+  readonly createdAt: number
   /** 下载失效时刻，单位：Unix 毫秒。 */
   readonly expiresAt: number
   /** 不包含域名的下载地址，由发送端结合文件服务地址生成二维码。 */
@@ -36,14 +38,16 @@ export class TransferReceipt {
    * 创建上传凭据。
    * @param fileName 原始文件名。
    * @param fileSize 文件字节数。
+   * @param createdAt 文件接收完成时的服务端 Unix 毫秒数。
    * @param expiresAt 失效时刻的 Unix 毫秒数。
    * @param downloadPath 文件服务的下载路径。
    * @param revokeToken 发送端的撤销凭证。
    * @returns 上传凭据实例。
    */
-  constructor(fileName: string, fileSize: number, expiresAt: number, downloadPath: string, revokeToken: string) {
+  constructor(fileName: string, fileSize: number, createdAt: number, expiresAt: number, downloadPath: string, revokeToken: string) {
     this.fileName = fileName
     this.fileSize = fileSize
+    this.createdAt = createdAt
     this.expiresAt = expiresAt
     this.downloadPath = downloadPath
     this.revokeToken = revokeToken

@@ -112,7 +112,8 @@ export class TransferStorage {
         await file.close()
       }
       if (!request.complete) throw new TransferHttpError(TransferHttpStatus.BadRequest, '上传连接中断，请重新上传。')
-      const receipt = new TransferReceipt(fileName, receivedBytes, Date.now() + this.config.limits.retentionMs,
+      const createdAt = Date.now()
+      const receipt = new TransferReceipt(fileName, receivedBytes, createdAt, createdAt + this.config.limits.retentionMs,
         `${TRANSFER_API_PATH}/files/${id}`, randomBytes(TRANSFER_TOKEN_BYTES).toString('hex'))
       await rename(this.path(id, 'part'), this.path(id, 'bin'))
       await writeFile(this.path(id, 'json'), JSON.stringify(receipt), { flag: 'wx', mode: PRIVATE_FILE_MODE })

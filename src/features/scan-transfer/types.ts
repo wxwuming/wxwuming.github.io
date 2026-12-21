@@ -58,8 +58,8 @@ export class ScanTransferState {
   notice = ''
   /** 服务地址是否为只能由当前电脑访问的本机地址。 */
   loopbackAddress = false
-  /** 用于到期检查和倒计时的当前 Unix 毫秒数。 */
-  now = Date.now()
+  /** 根据服务端有效期与单调时钟估算的剩余毫秒数。 */
+  remainingMs = 0
 }
 
 /** 供视图使用的传输状态和操作集合。 */

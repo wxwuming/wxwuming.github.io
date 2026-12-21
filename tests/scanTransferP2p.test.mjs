@@ -234,12 +234,12 @@ test('实时直传：非法容量、目录文件名、未知消息和错误配�
     assert.equal(matchesTransferInvite({ version: 0, token: id }, id), false)
   })
 
-test('实时直传：接收链接保留 Pages 项目路径，并将配对信息置于哈希路由',
+test('实时直传：接收链接保留独立项目路径，并将配对信息置于哈希路由',
   /** @returns 无返回值。 */
   () => {
     const invite = parseTransferInvite('peer-id', crypto.randomUUID())
-    const url = new URL(createTransferInviteUrl('https://example.github.io/toolbox/?old=value#/tools?tool=json', invite))
-    assert.equal(url.pathname, '/toolbox/')
+    const url = new URL(createTransferInviteUrl('https://example.github.io/scan-transfer/?old=value#/receive?receive=old&key=old', invite))
+    assert.equal(url.pathname, '/scan-transfer/')
     assert.equal(url.search, '')
-    assert.ok(url.hash.startsWith('#/tools?tool=scan-transfer&receive=peer-id&key='))
+    assert.ok(url.hash.startsWith('#/receive?receive=peer-id&key='))
   })

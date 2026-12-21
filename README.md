@@ -1,6 +1,6 @@
 # Wuming Tools
 
-`wxwuming.github.io` 的个人主页与浏览器端工具箱，使用 Vue 3 + TypeScript + Vite 构建。
+`wxwuming.github.io` 的个人项目主页与浏览器端工具集合，使用 Vue 3 + TypeScript + Vite 构建。站点根路径 `/` 是项目门户主页，下设两个同级子项目：在线工具箱 `https://wxwuming.github.io/tools/` 与扫码即传 `https://wxwuming.github.io/scan-transfer/`。
 
 ## 当前工具
 
@@ -8,22 +8,25 @@
 - PDF ↔ Word（DOCX）：支持 PDF 文字提取为可编辑 Word、逐页保留 PDF 页面外观、Word 页面导出为 PDF
 - 图片格式转换（PNG / JPEG / WebP）
 - 图片高清增强：图片 1× / 2× / 4× 本地放大、降噪、锐化、前后预览与 PNG / JPEG / WebP 下载（非 AI 超分辨率）
-- 扫码即传：通过 PeerJS 公共配对服务建立 WebRTC 连接，手机扫码实时接收文件，无需自建文件后端或个人云平台账号
 - 数据格式转换（JSON / CSV / TSV）
 - 二进制表示转换（Text / Hex / Base64 / Bytes）
 
 所有转换均优先在浏览器本地完成，不上传用户文件。
 
-“扫码即传”使用公共配对及网络辅助服务建立浏览器连接，正文通过 WebRTC 传输，网络需要时可能由公共 TURN 中继转发，不提供云端文件留存。
+## 扫码即传（独立子项目）
 
-### 扫码即传使用与部署
+「扫码即传」是部署在站点同级路径 `https://wxwuming.github.io/scan-transfer/` 的独立子项目，项目入口位于 `scan-transfer/`，功能实现位于 `src/features/scan-transfer/`。它使用公共配对及网络辅助服务（PeerJS）建立浏览器连接，正文通过 WebRTC 传输，网络需要时可能由公共 TURN 中继转发，不提供云端文件留存。
 
-1. 电脑打开工具箱的「文件与格式 → 扫码即传」，选择一个文件，点击「生成接收二维码」。
+### 使用说明
+
+1. 电脑打开 `https://wxwuming.github.io/scan-transfer/`（本地开发为 `http://localhost:5174/scan-transfer/`），选择一个文件，点击「生成接收二维码」。
 2. 手机扫码，在接收页核对文件名称和大小，点击「接收文件」。
 3. 接收完成后点击「保存文件」。传输期间双方页面需保持打开，避免设备休眠。
 4. 发送端点击「停止分享」或关闭页面后，原二维码和链接失效。停止分享不会收回已经接收或保存的文件。
 
-网页仍然直接部署到 GitHub Pages，无需启动文件服务、配置云存储账号或设置部署环境变量。使用现有的 `npm run build` 和 Pages 发布流程即可。开发时只运行 `npm run dev`；WebRTC 要求安全上下文，本机可使用 `http://localhost:5173`，手机联调与正式使用应通过可访问的 HTTPS 网站。
+接收链接形如 `https://wxwuming.github.io/scan-transfer/#/receive?receive=…&key=…`，配对信息只放在哈希中。旧版工具箱地址（`/tools/#/tools?tool=scan-transfer…` 或 `/#/tools?tool=scan-transfer…`）会自动跳转到新项目并保留配对参数。
+
+网页直接部署到 GitHub Pages，无需文件服务、云存储账号或部署环境变量；`npm run build` 会同时构建工具箱和扫码即传。WebRTC 要求安全上下文，本机 `localhost` 属于安全上下文，手机联调与正式使用需通过可访问的 HTTPS 网站。
 
 默认单文件最大 100 MiB，接收端会在内存中组装文件。文件按 16 KiB 数据块传输，每 16 块等待一次接收确认，避免一次性排入整个文件。一个发送页面同一时间服务一个接收设备；完成或取消后，可以继续扫描仍有效的二维码。
 
@@ -31,7 +34,7 @@
 
 PeerJS 官方公共服务无需个人账号，客户端沿用官方默认的 STUN/TURN 配置。服务可用性、网络策略和浏览器能力仍会影响连接；部分公网环境可能失败，界面会提示超时、对端离线或重新连接。部分扫码应用需要选择「在浏览器中打开」才能使用 WebRTC 或保存附件。
 
-本版本已移除旧的 Node 文件服务、临时上传 API、保留时间和对应部署变量。功能设计、模块职责、协议边界、测试与公共能力索引见 [扫码即传模块说明](src/features/scan-transfer/README.md)。
+功能设计、模块职责、协议边界、测试与公共能力索引见 [扫码即传模块说明](src/features/scan-transfer/README.md)。
 
 ### 图片高清增强使用说明
 
@@ -53,8 +56,11 @@ PeerJS 官方公共服务无需个人账号，客户端沿用官方默认的 STU
 
 ```bash
 npm install
-npm run dev
+npm run dev               # 工具箱：http://localhost:5173/tools/
+npm run dev:scan-transfer # 扫码即传：http://localhost:5174/scan-transfer/
 ```
+
+两个子项目可同时启动，各自独立预览。
 
 ## 构建
 
@@ -63,10 +69,24 @@ npm run build
 npm test
 ```
 
-产物位于 `dist/`。
+`npm run build` 先执行 `vue-tsc -b` 类型检查（覆盖 `src/` 与 `scan-transfer/`），再依次构建：
+
+- `dist/tools/`：在线工具箱（`vite.config.ts`，`base: '/tools/'`）
+- `dist/scan-transfer/`：扫码即传（`vite.scan-transfer.config.ts`，`base: '/scan-transfer/'`）
+
+`portal/` 是站点根门户主页（纯静态，无构建步骤），发布时由工作流复制到 `dist/` 根目录。
 
 ## GitHub Pages 部署
 
-仓库建议直接命名为 `wxwuming.github.io`。推送到 `main` 分支后，`.github/workflows/deploy.yml` 会自动运行测试、构建并发布 `dist/`。
+仓库需命名为 `wxwuming.github.io`，站点结构如下：
 
-首次使用 GitHub Actions 发布时，请在仓库 Settings → Pages 中将 Source 设置为 **GitHub Actions**。
+| 路径 | 内容 | 来源 |
+| --- | --- | --- |
+| `/` | 个人项目主页（门户） | `portal/` |
+| `/tools/` | Wuming Tools 在线工具箱 | `vite.config.ts` 构建产物 `dist/tools/` |
+| `/scan-transfer/` | 扫码即传（独立子项目） | `vite.scan-transfer.config.ts` 构建产物 `dist/scan-transfer/` |
+| `/<name>/` | 后续子项目 | 同仓库子目录，或独立仓库开启 Pages 后自动挂载 |
+
+推送到 `main` 分支后，`.github/workflows/deploy.yml` 会自动运行测试、构建两个子项目，并把 `portal/` 复制到 `dist/` 根目录后发布整个 `dist/`。旧地址 `https://wxwuming.github.io/#/tools?...` 会由根主页脚本自动跳转到 `https://wxwuming.github.io/tools/#/tools?...`；旧版扫码即传链接会被工具箱路由或根主页脚本引导到 `/scan-transfer/`。
+
+首次使用 GitHub Actions 发布时，请在仓库 Settings → Pages 中将 Source 设置为 **GitHub Actions**。改造方案与验收清单见 [GitHub Pages 多子项目改造方案](docs/github-pages-subproject-plan.md)。

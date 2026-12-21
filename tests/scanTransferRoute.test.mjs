@@ -1,19 +1,26 @@
-/** 扫码路由的真实服务端渲染验证：手机接收页直接展示文件流程，普通工具保留完整导航。 */
+/** 扫码即传独立子项目路由的真实服务端渲染验证，以及工具箱目录退出与旧地址映射。 */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { createServer } from 'vite'
+import { legacyScanTransferPath } from '../src/utils/scanTransferRedirect.ts'
 
 /**
- * 在真实路由和 Vue 视图中渲染工具工作区，不挂载浏览器或连接公共服务。
- * @param view 编译后的真实工具视图。
- * @param path 要打开的工具路由。
+ * 在真实路由和 Vue 视图中渲染扫码即传页面，不挂载浏览器或连接公共服务。
+ * @param view 编译后的扫码即传入口组件。
+ * @param path 要打开的子项目路由。
  * @returns 渲染后的 HTML。
  */
-async function renderTools(view, path) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tools', component: view }] })
+async function renderTransfer(view, path) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: view },
+      { path: '/receive', component: view },
+    ],
+  })
   const app = createSSRApp({
     /** @returns 真实路由出口的虚拟节点。 */
     render() { return h(RouterView) },
@@ -24,22 +31,34 @@ async function renderTools(view, path) {
   return renderToString(app)
 }
 
-test('扫码即传：接收链接直接显示文件面板，发送端和其他工具保留目录',
+test('扫码即传：独立项目路由区分发送页与接收页',
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
     const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
     context.after(
       /** @returns 释放构建器监听与缓存的 Promise。 */
       () => server.close())
-    const { default: view } = await server.ssrLoadModule('/src/views/ToolsView.vue')
-    const receiving = await renderTools(view, `/tools?tool=scan-transfer&receive=sender-test&key=${crypto.randomUUID()}`)
-    assert.match(receiving, /<h1[^>]*>接收文件<\/h1>/)
-    assert.ok(!receiving.includes('aria-label="工具导航"'))
-    assert.ok(!receiving.includes('网页工具箱</h1>'))
-    const sending = await renderTools(view, '/tools?tool=scan-transfer')
-    assert.ok(sending.includes('aria-label="工具导航"'))
+    const { default: view } = await server.ssrLoadModule('/src/features/scan-transfer/ScanTransferTool.vue')
+    const sending = await renderTransfer(view, '/')
     assert.ok(sending.includes('生成接收二维码'))
-    const ordinary = await renderTools(view, '/tools?tool=json')
-    assert.ok(ordinary.includes('aria-label="工具导航"'))
-    assert.ok(!ordinary.includes('scan-transfer-receive-heading'))
+    assert.ok(!sending.includes('scan-transfer-receive-heading'))
+    const receiving = await renderTransfer(view, `/receive?receive=sender-test&key=${crypto.randomUUID()}`)
+    assert.match(receiving, /<h1[^>]*>接收文件<\/h1>/)
+  })
+
+test('扫码即传：工具箱目录不再包含该工具，旧地址映射到独立项目',
+  /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
+  async (context) => {
+    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
+    context.after(
+      /** @returns 释放构建器监听与缓存的 Promise。 */
+      () => server.close())
+    const { allTools } = await server.ssrLoadModule('/src/data/tools.ts')
+    assert.ok(!allTools.some(
+      /** @param tool 目录中的工具。 @returns 是否为已迁出的扫码即传。 */
+      (tool) => tool.id === 'scan-transfer'))
+    assert.equal(legacyScanTransferPath({ tool: 'scan-transfer' }), '/scan-transfer/')
+    assert.equal(
+      legacyScanTransferPath({ tool: 'scan-transfer', receive: 'peer-id', key: 'token' }),
+      '/scan-transfer/#/receive?receive=peer-id&key=token')
   })

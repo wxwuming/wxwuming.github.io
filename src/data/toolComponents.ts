@@ -16,9 +16,6 @@ export const toolComponents: Record<ToolId, Component> = {
   [ToolId.ImageEnhance]: defineAsyncComponent(
     /** @returns 对应工具的异步组件模块。 */
     () => import('../components/tools/ImageEnhanceTool.vue')),
-  [ToolId.ScanTransfer]: defineAsyncComponent(
-    /** @returns 对应工具的异步组件模块。 */
-    () => import('../features/scan-transfer/ScanTransferTool.vue')),
   [ToolId.Ocr]: defineAsyncComponent(
     /** @returns 对应工具的异步组件模块。 */
     () => import('../components/tools/ImageOcrTool.vue')),

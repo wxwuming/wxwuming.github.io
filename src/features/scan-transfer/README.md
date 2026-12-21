@@ -2,7 +2,7 @@
 
 ## 设计思路
 
-功能部署在现有 GitHub Pages 静态站点中，使用 PeerJS 官方公共信令建立 WebRTC 数据连接，不需要个人云平台账号、API 密钥或自建文件服务。发送端选择本地文件并生成接收二维码，接收端扫码连接、核对文件名称与大小，主动确认后接收正文，最后点击保存文件。
+功能作为独立子项目部署在 GitHub Pages 的 `/scan-transfer/` 路径下（与工具箱 `/tools/` 同级），项目入口位于仓库根目录 `scan-transfer/`，使用 PeerJS 官方公共信令建立 WebRTC 数据连接，不需要个人云平台账号、API 密钥或自建文件服务。发送端选择本地文件并生成接收二维码，接收端扫码连接、核对文件名称与大小，主动确认后接收正文，最后点击保存文件。
 
 页面沿用既有工具工作区的浅色、绿色强调、按钮与图标。发送端按文件选择、分享动作、二维码的顺序组织；接收链接直接展示单列文件面板，以“接收文件”为主标题，隐藏工具箱简介、目录和工作区工具栏，让手机扫码后直接进入连接、确认、进度和保存流程。窄屏按阅读顺序堆叠。
 
@@ -11,7 +11,7 @@
 ## 架构与模块职责
 
 ```text
-ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
+scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTool.vue
   ├─ ScanTransferSender.vue → ScanTransferResult.vue
   └─ ScanTransferReceive.vue
 
@@ -23,7 +23,7 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 
 | 模块 | 功能与作用范围 |
 | --- | --- |
-| `src/views/ToolsView.vue` | 接收链接使用紧凑单列工作区；发送页面和其他工具保留完整目录 |
+| `scan-transfer/ScanTransferApp.vue`、`router.ts` | 独立子项目外壳与哈希路由（`#/` 发送页、`#/receive` 接收页），导航指向门户与工具箱 |
 | `ScanTransferTool.vue` | 根据哈希路由选择角色；配对地址变化时重建接收页面 |
 | `ScanTransferSender.vue` | 单文件选择/拖放、生成分享、发送确认进度、停止分享 |
 | `ScanTransferReceive.vue` | 自动建立连接、展示文件声明、主动开始接收、保存附件 |
@@ -36,7 +36,7 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 | `protocol/receiver.ts` | 接收确认、序号与长度校验、组装完整附件、取消时释放缓存 |
 | `protocol/pending.ts` | 单个窗口的确认等待与超时释放 |
 | `protocol/validation.ts` | 配对地址、文件名、文件容量、消息字段和版本边界 |
-| `protocol/invite.ts` | 保留站点路径的 GitHub Pages 哈希路由接收链接 |
+| `protocol/invite.ts` | 保留项目路径（`/scan-transfer/`）的哈希路由接收链接（`#/receive`） |
 | `protocol/constants.ts` | 协议版本、消息种类、容量、窗口与超时 |
 | `viewConstants.ts` | 页面角色、交互阶段与二维码规格 |
 | `types/` | 按协议、通道、公共信令和页面状态分层的稳定类型 |
@@ -48,9 +48,9 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 
 `new Peer({ secure: true })` 使用官方公共信令以及 SDK 默认 STUN/TURN 配置。TURN 在需要时转发传输数据，因此界面明确说明可能经过公共中继；不声称文件永远不经过其他服务器。公共服务的可用性和网络策略不受本站控制，部分公网环境仍可能无法连接。
 
-直接执行 `npm run build`，按既有 [.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml) 发布 `dist/`。无需设置传输服务来源环境变量，也无需启动其他进程。本机开发使用 `npm run dev`，`localhost` 属于浏览器认可的开发安全上下文；手机使用应打开已部署的 HTTPS 地址。浏览器会拒绝非安全上下文中的连接。
+执行 `npm run build` 会同时构建工具箱与扫码即传：扫码即传由 `vite.scan-transfer.config.ts` 以 `base: '/scan-transfer/'` 输出到 `dist/scan-transfer/`，再由既有 [.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml) 发布整个 `dist/`。无需设置传输服务来源环境变量，也无需启动其他进程。本机开发使用 `npm run dev:scan-transfer`，访问 `http://localhost:5174/scan-transfer/`，`localhost` 属于浏览器认可的开发安全上下文；手机使用应打开已部署的 HTTPS 地址。浏览器会拒绝非安全上下文中的连接。
 
-接收链接位于 `#/tools?tool=scan-transfer&receive=…&key=…`，配对信息处于 URL 哈希中，不作为 Pages 的 HTTP 查询参数。信令协商仍会交换版本和随机配对凭证；该凭证仅用于隔离当前会话，不等价于接收者身份认证。持有链接的人可以连接接收。页面不将配对状态或文件正文写入 localStorage。
+接收链接位于 `https://wxwuming.github.io/scan-transfer/#/receive?receive=…&key=…`，配对信息处于 URL 哈希中，不作为 Pages 的 HTTP 查询参数。`createTransferInviteUrl` 会保留当前页面路径（`/scan-transfer/`）并只替换哈希。旧版工具箱扫码链接（`/tools/#/tools?tool=scan-transfer…`）由工具箱路由或根主页脚本重定向到新地址并保留配对参数。信令协商仍会交换版本和随机配对凭证；该凭证仅用于隔离当前会话，不等价于接收者身份认证。持有链接的人可以连接接收。页面不将配对状态或文件正文写入 localStorage。
 
 ## 协议与资源边界
 
@@ -68,11 +68,11 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 
 `npm test` 包含以下直传验证：
 
-- `tests/scanTransferP2p.test.mjs`：接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、Pages 项目路径链接。
+- `tests/scanTransferP2p.test.mjs`：接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、独立项目 `/scan-transfer/` 路径链接。
 - `tests/scanTransferLifecycle.test.mjs`：完整结果在信令结束后仍可保存、信令掉线后当前接收继续、信令网络错误分类，以及未打开的握手在停止时立即拒绝并清理监听器。
-- `tests/scanTransferRoute.test.mjs`：真实 Vue 路由与组件的服务端渲染，确认接收链接直达文件面板，发送页面和其他工具仍保留工具目录。
+- `tests/scanTransferRoute.test.mjs`：扫码即传独立路由的发送/接收页面服务端渲染，工具箱目录不再包含该工具，旧地址映射到 `/scan-transfer/`。
 
-`npm run build` 校验前端 TypeScript 并生成完全静态产物；Pages 工作流先运行测试，再构建与发布。
+`npm run build` 校验前端 TypeScript（覆盖 `src/` 与 `scan-transfer/`）并生成完全静态产物；Pages 工作流先运行测试，再构建并发布。
 
 自动化使用受控通道与信令身份，不覆盖完整的浏览器文件传输、移动端视觉或真机公网连通性，也不能证明公共 TURN 在实际网络中可达。发布后仍需使用真实的电脑宽带和手机移动网络检查连接、传输和保存，并检查窄屏显示；扫码应用能力不够时应切换系统浏览器。
 

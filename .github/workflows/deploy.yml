@@ -32,6 +32,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Assemble site
+        run: |
+          cp -r portal/. dist/
+          test -f dist/index.html
+          test -f dist/tools/index.html
+          test -f dist/scan-transfer/index.html
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

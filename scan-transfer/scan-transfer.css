@@ -1,0 +1,8 @@
+/* 扫码即传独立项目页面容器：发送端双栏、手机接收端紧凑单栏。 */
+.scan-transfer-page { max-width: 1020px; padding: 44px 0 72px; }
+.scan-transfer-page.is-receive { max-width: 760px; padding-top: 28px; }
+
+@media (max-width: 640px) {
+  .scan-transfer-page { padding: 24px 0 48px; }
+  .scan-transfer-page.is-receive { padding-top: 12px; }
+}

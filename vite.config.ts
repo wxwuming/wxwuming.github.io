@@ -4,7 +4,12 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
-  base: '/',
+  // 工具箱部署在站点根的子路径下：https://wxwuming.github.io/tools/
+  base: '/tools/',
+  build: {
+    outDir: 'dist/tools',
+    emptyOutDir: true,
+  },
   server: {
     host: '0.0.0.0',
   },

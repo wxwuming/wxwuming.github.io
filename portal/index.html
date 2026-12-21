@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Wuming 的个人项目主页，汇总在线工具箱等浏览器端小项目。" />
+    <meta property="og:title" content="Wuming · 项目主页" />
+    <meta property="og:description" content="Wuming 的个人项目主页，汇总在线工具箱等浏览器端小项目。" />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#18201f" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Wuming · 项目主页</title>
+    <script>
+      // 旧书签（/#/ 或 /#/tools?tool=xxx）迁移到 /tools/ 下对应的哈希路由
+      if (/^#\/(?:tools(?:\?|$)|$)/.test(location.hash)) {
+        location.replace('/tools/' + location.hash)
+      }
+    </script>
+    <link rel="stylesheet" href="/portal.css" />
+  </head>
+  <body>
+    <div class="portal-shell">
+      <header class="site-header">
+        <div class="site-header-inner">
+          <a class="brand" href="/" aria-label="Wuming 项目主页">
+            <span class="brand-mark">W</span>
+            <span class="brand-lockup">
+              <strong>Wuming</strong>
+              <small>个人项目主页</small>
+            </span>
+          </a>
+          <nav class="nav-links" aria-label="主导航">
+            <a class="nav-item" href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub ↗</a>
+          </nav>
+        </div>
+      </header>
+
+      <main class="page-width">
+        <section class="hero">
+          <p class="eyebrow">WUMING / 项目主页</p>
+          <h1>一些小项目，<br /><span>都在这里。</span></h1>
+          <p class="hero-text">
+            这里是 Wuming 的个人项目入口。下面每个项目独立部署在本站的子路径下，打开链接即可使用，无需安装或注册。
+          </p>
+        </section>
+
+        <section class="projects" aria-labelledby="projects-title">
+          <div class="section-heading">
+            <h2 id="projects-title">项目</h2>
+            <span class="project-count">2 个项目</span>
+          </div>
+
+          <div class="project-grid">
+            <a class="project-card" href="/tools/">
+              <div class="project-card-top">
+                <span class="project-icon">W</span>
+                <span class="project-path">/tools/</span>
+              </div>
+              <h3>Wuming Tools · 在线工具箱</h3>
+              <p>
+                Markdown → Word、PDF ↔ Word、图片格式转换与高清增强、OCR 等浏览器端常用工具，打开即可使用，大部分处理在本地完成。
+              </p>
+              <span class="project-link">打开工具箱 <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="project-card" href="/scan-transfer/">
+              <div class="project-card-top">
+                <span class="project-icon" aria-hidden="true">⇄</span>
+                <span class="project-path">/scan-transfer/</span>
+              </div>
+              <h3>扫码即传 · 浏览器实时直传</h3>
+              <p>
+                电脑选择文件生成二维码，手机扫码后在浏览器之间实时传输；无需登录，文件不落地云端，停止分享即失效。
+              </p>
+              <span class="project-link">打开扫码即传 <span aria-hidden="true">→</span></span>
+            </a>
+
+            <div class="project-card project-card-placeholder">
+              <div class="project-card-top">
+                <span class="project-icon project-icon-muted" aria-hidden="true">＋</span>
+                <span class="project-path">/…/</span>
+              </div>
+              <h3>更多项目</h3>
+              <p>新的子项目会陆续添加到这里，统一挂在 <code>wxwuming.github.io/&lt;项目名&gt;/</code> 下。</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="site-footer-inner page-width">
+          <span>© <span id="year">2026</span> Wuming</span>
+          <a href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub ↗</a>
+        </div>
+      </footer>
+    </div>
+    <script>document.getElementById('year').textContent = new Date().getFullYear()</script>
+  </body>
+</html>

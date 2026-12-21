@@ -6,7 +6,6 @@ export const ToolId = {
   PdfWord: 'pdf-word', // PDF 与 Word 互转。
   Image: 'image', // 图片格式和尺寸处理。
   ImageEnhance: 'image-enhance', // 图片高清增强。
-  ScanTransfer: 'scan-transfer', // 通过二维码建立浏览器实时直传连接。
   Ocr: 'ocr', // 图片文字识别。
   Translate: 'translate', // 文本翻译。
   Data: 'data', // 数据格式转换。

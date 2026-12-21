@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "dev:scan-transfer": "vite --config vite.scan-transfer.config.ts",
+    "build": "vue-tsc -b && vite build && vite build --config vite.scan-transfer.config.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:scan-transfer": "vite preview --config vite.scan-transfer.config.ts"
   },
   "dependencies": {
     "docx": "^9.5.1",

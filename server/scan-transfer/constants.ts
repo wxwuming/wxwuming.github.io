@@ -23,7 +23,7 @@ export const UPLOAD_RATE_WINDOW_MS = 10 * SECONDS_PER_MINUTE * MILLISECONDS_PER_
 export const UPLOAD_RATE_LIMIT = 10
 /** 默认允许发起跨域上传的网页来源；同域代理另行自动匹配。 */
 export const DEFAULT_TRANSFER_ORIGINS = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'https://wxwuming.github.io',
+  'http://localhost:5173', // 本机开发网页的主机名来源。
+  'http://127.0.0.1:5173', // 本机开发网页的 IPv4 回环来源。
+  'https://wxwuming.github.io', // 当前工具箱的 GitHub Pages 来源。
 ] as const

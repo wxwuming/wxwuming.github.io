@@ -8,10 +8,42 @@
 - PDF ↔ Word（DOCX）：支持 PDF 文字提取为可编辑 Word、逐页保留 PDF 页面外观、Word 页面导出为 PDF
 - 图片格式转换（PNG / JPEG / WebP）
 - 图片高清增强：图片 1× / 2× / 4× 本地放大、降噪、锐化、前后预览与 PNG / JPEG / WebP 下载（非 AI 超分辨率）
+- 扫码即传：上传文件后生成手机可直接下载的二维码，支持上传进度、取消、链接复制、保存二维码和主动撤销
 - 数据格式转换（JSON / CSV / TSV）
 - 二进制表示转换（Text / Hex / Base64 / Bytes）
 
 所有转换均优先在浏览器本地完成，不上传用户文件。
+
+“扫码即传”会在明确点击上传后将所选文件发送到独立的临时文件服务，与本地转换工具采用不同的处理方式。默认单文件最大 100 MiB，上传成功后保留 30 分钟，到期删除；持有二维码或链接的人可在有效期内下载。
+
+### 扫码即传使用与部署
+
+本地运行需要同时启动网页和文件服务，在两个终端分别执行：
+
+```bash
+npm run dev:transfer
+```
+
+```bash
+npm run dev
+```
+
+在电脑浏览器打开 Vite 输出的实际局域网地址，例如 `http://电脑的局域网IP:5173/#/tools?tool=scan-transfer`。选择文件并点击“上传并生成二维码”，再用连接同一网络的手机扫码。请使用电脑实际联网网卡的地址；`localhost`、`127.0.0.1` 和虚拟机专用网卡地址无法让普通手机直接访问。操作系统防火墙需要允许手机访问网页端口。
+
+二维码中只包含下载地址，文件作为附件下载，不需要接收方登录或安装软件。上传成功后可以关闭发送页面；关闭页面会丢失当前页面中的撤销凭证，但文件会按原有效期清理。部分扫码应用可能需要在系统浏览器中打开链接并确认保存。到期或撤销无法收回已经下载的文件。
+
+取消上传会停止网页的上传请求；如果服务端已经收完文件、回包尚未到达，已接收文件仍会按有效期删除。
+
+当前 GitHub Pages 仅发布前端，文件服务需要另行部署：
+
+1. 在具备 Node.js 22.18+ 或 24+ 的服务器上部署本仓库，用 `npm run start:transfer` 启动文件服务，并为它配置可被手机访问的 HTTPS 地址。
+2. 为后端设置 `TRANSFER_ALLOWED_ORIGINS`，允许工具箱的实际来源，例如 `https://wxwuming.github.io`。使用专用存储目录且只启动一个服务进程。
+3. 在 GitHub 仓库的 **Settings → Secrets and variables → Actions → Variables** 中增加 `TRANSFER_API_URL`，值为文件服务的 HTTPS 来源，例如 `https://transfer.example.com`，不包含路径。
+4. 重新运行 Pages 发布流程；工作流会把该变量注入 `VITE_TRANSFER_API_URL`。没有配置时，工具展示服务尚未开通并禁用上传。
+
+自行构建时可以参考 [.env.example](.env.example)，在 `.env.local` 中配置 `VITE_TRANSFER_API_URL` 后执行 `npm run build`。公网使用需要相应的服务器、存储与带宽；没有在仓库中绑定第三方文件托管服务。更多环境变量、HTTP 接口、容量边界和部署要求见 [文件服务说明](server/scan-transfer/README.md)。
+
+设计与依赖：前端 `src/features/scan-transfer` 负责上传和二维码交互，后端 `server/scan-transfer` 负责存储与下载，`shared/scan-transfer` 约束二者的协议和输入边界。前端复用已有 `qrcode` 依赖，后端使用 Node.js 内置模块。功能结构及公共能力索引见 [扫码即传模块说明](src/features/scan-transfer/README.md)。
 
 ### 图片高清增强使用说明
 

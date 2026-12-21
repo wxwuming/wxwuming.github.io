@@ -24,4 +24,8 @@ export const TRANSFER_QR_MARGIN = 4
 /** 文件容量展示的小数位数。 */
 export const TRANSFER_SIZE_PRECISION = 2
 /** 无法直接供另一台设备访问的本机地址。 */
-export const TRANSFER_LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'] as const
+export const TRANSFER_LOOPBACK_HOSTS = [
+  'localhost', // 本机主机名，手机访问会指向手机自身。
+  '127.0.0.1', // IPv4 回环地址，仅供当前设备访问。
+  '[::1]', // URL 中的 IPv6 回环主机名，仅供当前设备访问。
+] as const

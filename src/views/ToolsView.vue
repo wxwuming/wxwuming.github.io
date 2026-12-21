@@ -1,33 +1,12 @@
+<!-- 工具箱工作区：管理导航、收藏和布局，工具组件与目录由专用模块注册。 -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import IconGlyph from '../components/IconGlyph.vue'
+import { ToolId, TOOL_COUNT_DIGITS } from '../constants/tools'
+import { toolComponents } from '../data/toolComponents'
+import type { ToolWorkspaceMetadata } from '../types/tools/catalog'
 
-const MarkdownWordTool = defineAsyncComponent(() => import('../components/tools/MarkdownWordTool.vue'))
-const PdfWordTool = defineAsyncComponent(() => import('../components/tools/PdfWordTool.vue'))
-const ImageConvertTool = defineAsyncComponent(() => import('../components/tools/ImageConvertTool.vue'))
-const ImageEnhanceTool = defineAsyncComponent(() => import('../components/tools/ImageEnhanceTool.vue'))
-const ImageOcrTool = defineAsyncComponent(() => import('../components/tools/ImageOcrTool.vue'))
-const TranslateTool = defineAsyncComponent(() => import('../components/tools/TranslateTool.vue'))
-const DataConvertTool = defineAsyncComponent(() => import('../components/tools/DataConvertTool.vue'))
-const JsonFormatTool = defineAsyncComponent(() => import('../components/tools/JsonFormatTool.vue'))
-const YamlConvertTool = defineAsyncComponent(() => import('../components/tools/YamlConvertTool.vue'))
-const JwtTool = defineAsyncComponent(() => import('../components/tools/JwtTool.vue'))
-const RegexTool = defineAsyncComponent(() => import('../components/tools/RegexTool.vue'))
-const TextDiffTool = defineAsyncComponent(() => import('../components/tools/TextDiffTool.vue'))
-const CronTool = defineAsyncComponent(() => import('../components/tools/CronTool.vue'))
-const ColorConvertTool = defineAsyncComponent(() => import('../components/tools/ColorConvertTool.vue'))
-const BinaryConvertTool = defineAsyncComponent(() => import('../components/tools/BinaryConvertTool.vue'))
-const BaseConvertTool = defineAsyncComponent(() => import('../components/tools/BaseConvertTool.vue'))
-const HtmlEntityTool = defineAsyncComponent(() => import('../components/tools/HtmlEntityTool.vue'))
-const UrlCodecTool = defineAsyncComponent(() => import('../components/tools/UrlCodecTool.vue'))
-const HashTool = defineAsyncComponent(() => import('../components/tools/HashTool.vue'))
-const QrCodeTool = defineAsyncComponent(() => import('../components/tools/QrCodeTool.vue'))
-const TimestampTool = defineAsyncComponent(() => import('../components/tools/TimestampTool.vue'))
-const UuidTool = defineAsyncComponent(() => import('../components/tools/UuidTool.vue'))
-const RandomStringTool = defineAsyncComponent(() => import('../components/tools/RandomStringTool.vue'))
-const PasswordTool = defineAsyncComponent(() => import('../components/tools/PasswordTool.vue'))
-const TextTool = defineAsyncComponent(() => import('../components/tools/TextTool.vue'))
 import {
   allTools,
   favoritesChangedEvent,
@@ -36,12 +15,11 @@ import {
   recordRecentTool,
   toggleFavoriteTool,
   toolGroups,
-  type ToolId,
 } from '../data/tools'
 
 const route = useRoute()
 const router = useRouter()
-const initialTool: ToolId = isToolId(route.query.tool) ? route.query.tool : 'markdown'
+const initialTool: ToolId = isToolId(route.query.tool) ? route.query.tool : ToolId.Markdown
 const activeTool = ref<ToolId>(initialTool)
 const workspaceRef = ref<HTMLElement | null>(null)
 const workspaceMinHeight = ref(0)
@@ -49,25 +27,40 @@ const favoriteIds = ref<ToolId[]>(readFavoriteToolIds())
 
 recordRecentTool(initialTool)
 
-const activeToolMeta = computed(() => {
-  for (const group of toolGroups) {
-    const tool = group.tools.find((item) => item.id === activeTool.value)
-    if (tool) return { ...tool, group: group.label, code: group.code }
-  }
-  return null
-})
+const activeToolMeta = computed<ToolWorkspaceMetadata | null>(
+  /** @returns 当前工具与分组信息，未找到时为 null。 */
+  () => {
+    for (const group of toolGroups) {
+      const tool = group.tools.find(
+        /** @param item 当前工具描述。 @returns 是否为当前选中工具。 */
+        (item) => item.id === activeTool.value)
+      if (tool) return { ...tool, group: group.label, code: group.code }
+    }
+    return null
+  })
 
-const activeIsFavorite = computed(() => favoriteIds.value.includes(activeTool.value))
+const activeIsFavorite = computed(
+  /** @returns 当前工具是否已收藏。 */
+  () => favoriteIds.value.includes(activeTool.value))
+const processingTitle = computed(
+  /** @returns 当前工具实际采用的处理方式。 */
+  () => activeTool.value === ToolId.ScanTransfer ? '文件临时上传' : '浏览器内处理')
+const processingDescription = computed(
+  /** @returns 与当前工具一致的隐私说明。 */
+  () => activeTool.value === ToolId.ScanTransfer ? '上传后扫码下载，文件到期自动删除。' : '文件与内容在当前页面完成处理。')
 
-function syncFavorites() {
+/** @returns 无返回值，同步当前浏览器的收藏列表。 */
+function syncFavorites(): void {
   favoriteIds.value = readFavoriteToolIds()
 }
 
-function toggleActiveFavorite() {
+/** @returns 无返回值，切换当前工具的收藏状态。 */
+function toggleActiveFavorite(): void {
   favoriteIds.value = toggleFavoriteTool(activeTool.value)
 }
 
-function preserveWorkspaceHeight() {
+/** @returns 无返回值，保留工作区高度以减少切换工具时的滚动跳动。 */
+function preserveWorkspaceHeight(): void {
   const workspace = workspaceRef.value
   if (!workspace) return
 
@@ -77,7 +70,8 @@ function preserveWorkspaceHeight() {
   )
 }
 
-async function setActiveTool(toolId: ToolId) {
+/** @param toolId 要显示的工具标识。 @returns 工具和布局更新完成的 Promise。 */
+async function setActiveTool(toolId: ToolId): Promise<void> {
   if (activeTool.value === toolId) {
     recordRecentTool(toolId)
     return
@@ -90,12 +84,15 @@ async function setActiveTool(toolId: ToolId) {
   await nextTick()
   preserveWorkspaceHeight()
 
-  requestAnimationFrame(() => {
-    window.scrollTo({ top: scrollTop, left: 0, behavior: 'auto' })
-  })
+  requestAnimationFrame(
+    /** @returns 无返回值，在布局完成后恢复原滚动位置。 */
+    () => {
+      window.scrollTo({ top: scrollTop, left: 0, behavior: 'auto' })
+    })
 }
 
-async function selectTool(toolId: ToolId) {
+/** @param toolId 用户选择的工具标识。 @returns 工作区及路由更新完成的 Promise。 */
+async function selectTool(toolId: ToolId): Promise<void> {
   await setActiveTool(toolId)
   if (route.query.tool !== toolId) {
     await router.replace({ query: { ...route.query, tool: toolId } })
@@ -103,14 +100,20 @@ async function selectTool(toolId: ToolId) {
 }
 
 watch(
+  /** @returns 当前路由中的工具查询参数。 */
   () => route.query.tool,
+  /** @param toolId 新路由提供的工具标识。 @returns 无返回值。 */
   (toolId) => {
     if (isToolId(toolId)) void setActiveTool(toolId)
   },
 )
 
-onMounted(() => window.addEventListener(favoritesChangedEvent, syncFavorites))
-onBeforeUnmount(() => window.removeEventListener(favoritesChangedEvent, syncFavorites))
+onMounted(
+  /** @returns 无返回值，注册收藏同步事件。 */
+  () => window.addEventListener(favoritesChangedEvent, syncFavorites))
+onBeforeUnmount(
+  /** @returns 无返回值，移除收藏同步事件。 */
+  () => window.removeEventListener(favoritesChangedEvent, syncFavorites))
 </script>
 
 <template>
@@ -126,7 +129,7 @@ onBeforeUnmount(() => window.removeEventListener(favoritesChangedEvent, syncFavo
     <div class="toolbox-statusbar" aria-label="工具箱状态">
       <span><i></i> 工具可用</span>
       <span>Ctrl K 快速搜索</span>
-      <span>浏览器内处理</span>
+      <span>{{ processingTitle }}</span>
       <span>无需安装</span>
     </div>
 
@@ -134,7 +137,7 @@ onBeforeUnmount(() => window.removeEventListener(favoritesChangedEvent, syncFavo
       <aside class="tool-sidebar" aria-label="工具导航">
         <div class="sidebar-heading">
           <span>全部工具</span>
-          <code>{{ String(allTools.length).padStart(2, '0') }}</code>
+          <code>{{ String(allTools.length).padStart(TOOL_COUNT_DIGITS, '0') }}</code>
         </div>
         <div class="tool-menu">
           <div v-for="group in toolGroups" :key="group.label" class="tool-menu-group">
@@ -162,7 +165,7 @@ onBeforeUnmount(() => window.removeEventListener(favoritesChangedEvent, syncFavo
         </div>
         <div class="sidebar-note">
           <span class="sidebar-note-icon"><IconGlyph name="shield" :size="17" /></span>
-          <p><strong>浏览器内处理</strong><span>文件与内容在当前页面完成处理。</span></p>
+          <p><strong>{{ processingTitle }}</strong><span>{{ processingDescription }}</span></p>
         </div>
       </aside>
 
@@ -191,31 +194,7 @@ onBeforeUnmount(() => window.removeEventListener(favoritesChangedEvent, syncFavo
             </button>
           </div>
         </div>
-        <MarkdownWordTool v-if="activeTool === 'markdown'" />
-        <PdfWordTool v-else-if="activeTool === 'pdf-word'" />
-        <ImageConvertTool v-else-if="activeTool === 'image'" />
-        <ImageEnhanceTool v-else-if="activeTool === 'image-enhance'" />
-        <ImageOcrTool v-else-if="activeTool === 'ocr'" />
-        <TranslateTool v-else-if="activeTool === 'translate'" />
-        <DataConvertTool v-else-if="activeTool === 'data'" />
-        <JsonFormatTool v-else-if="activeTool === 'json'" />
-        <YamlConvertTool v-else-if="activeTool === 'yaml'" />
-        <JwtTool v-else-if="activeTool === 'jwt'" />
-        <RegexTool v-else-if="activeTool === 'regex'" />
-        <TextDiffTool v-else-if="activeTool === 'diff'" />
-        <CronTool v-else-if="activeTool === 'cron'" />
-        <ColorConvertTool v-else-if="activeTool === 'color'" />
-        <BinaryConvertTool v-else-if="activeTool === 'binary'" />
-        <BaseConvertTool v-else-if="activeTool === 'base'" />
-        <HtmlEntityTool v-else-if="activeTool === 'html'" />
-        <UrlCodecTool v-else-if="activeTool === 'url'" />
-        <HashTool v-else-if="activeTool === 'hash'" />
-        <QrCodeTool v-else-if="activeTool === 'qr'" />
-        <TimestampTool v-else-if="activeTool === 'timestamp'" />
-        <UuidTool v-else-if="activeTool === 'uuid'" />
-        <RandomStringTool v-else-if="activeTool === 'random'" />
-        <PasswordTool v-else-if="activeTool === 'password'" />
-        <TextTool v-else />
+        <component :is="toolComponents[activeTool]" :key="activeTool" />
       </div>
     </div>
   </section>

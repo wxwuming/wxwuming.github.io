@@ -2,9 +2,19 @@
 import Peer, { type DataConnection } from 'peerjs'
 import { TRANSFER_CONNECT_TIMEOUT_MS, TRANSFER_PROTOCOL_VERSION } from '../protocol/constants.ts'
 import type { TransferInvite } from '../types/protocol.ts'
-import type { PublicTransferPeerEvents } from '../types/peer.ts'
-import type { TransferConnection, TransferErrorHandler } from '../types/transport.ts'
+import type { PublicTransferPeerEvents, PublicTransferPeerFactory } from '../types/peer.ts'
+import type { TransferConnection, TransferErrorHandler, TransferVoidHandler } from '../types/transport.ts'
 import { PeerTransferConnection } from './peerConnection.ts'
+
+/** 可以交由现有数据通道独立判断传输结果的信令网络错误。 */
+const SIGNALING_NETWORK_ERRORS: readonly string[] = [
+  'network', // 公共信令连接掉线。
+  'socket-error', // 信令 WebSocket 发生网络错误。
+  'socket-closed', // 信令 WebSocket 被关闭。
+] as const
+
+/** @returns 使用官方公共信令与默认 STUN/TURN 配置的身份。 */
+function createDefaultPeer(): Peer { return new Peer({ secure: true }) }
 
 /** 在一个工具页面内管理公共信令身份及待建立的设备连接。 */
 export class PublicTransferPeer {
@@ -12,16 +22,18 @@ export class PublicTransferPeer {
   private peer: Peer | null = null
   /** 页面事件回调。 */
   private readonly events: PublicTransferPeerEvents
-  /** 尚在握手中的连接，关闭页面时统一释放。 */
-  private readonly connecting = new Set<DataConnection>()
+  /** 身份创建函数，隔离第三方实例构造并支持可靠的生命周期测试。 */
+  private readonly createPeer: PublicTransferPeerFactory
+  /** 尚在握手中的连接及其显式取消回调，不依赖底层未打开连接发送 close 事件。 */
+  private readonly connecting = new Map<DataConnection, TransferVoidHandler>()
   /** 初始身份创建失败的回调。 */
   private rejectOpening: TransferErrorHandler | null = null
   /** 初始信令连接超时。 */
   private openTimer: ReturnType<typeof setTimeout> | undefined
   /** 当前网关是否已释放。 */
   private closed = false
-  /** @param events 页面事件集合。 @returns 公共信令网关实例。 */
-  constructor(events: PublicTransferPeerEvents) { this.events = events }
+  /** @param events 页面事件集合。 @param createPeer 身份创建函数，默认采用官方公共配置。 @returns 公共信令网关实例。 */
+  constructor(events: PublicTransferPeerEvents, createPeer: PublicTransferPeerFactory = createDefaultPeer) { this.events = events; this.createPeer = createPeer }
 
   /** @returns 公共服务分配的临时连接标识。 */
   open(): Promise<string> {
@@ -30,7 +42,7 @@ export class PublicTransferPeer {
       /** @param resolve 公共身份就绪回调。 @param reject 身份创建失败回调。 @returns 无返回值。 */
       (resolve, reject) => {
         this.rejectOpening = reject
-        const peer = new Peer({ secure: true })
+        const peer = this.createPeer()
         this.peer = peer
         this.openTimer = setTimeout(
           /** @returns 无返回值，服务不可达时不无限等待。 */
@@ -59,6 +71,7 @@ export class PublicTransferPeer {
               : '公共配对服务或设备连接失败，请检查网络后重试。'
             const error = new Error(message)
             if (this.rejectOpening) { clearTimeout(this.openTimer); this.rejectOpening(error); this.rejectOpening = null }
+            else if (SIGNALING_NETWORK_ERRORS.includes(cause.type)) this.events.onDisconnected()
             else this.events.onError(error)
           })
       })
@@ -81,7 +94,7 @@ export class PublicTransferPeer {
     clearTimeout(this.openTimer)
     this.rejectOpening?.(new Error('配对已经停止。'))
     this.rejectOpening = null
-    for (const connection of this.connecting) connection.close()
+    for (const cancel of [...this.connecting.values()]) cancel()
     this.connecting.clear()
     this.peer?.destroy()
     this.peer = null
@@ -89,15 +102,17 @@ export class PublicTransferPeer {
 
   /** @param connection 正在建立的第三方连接。 @returns 成功适配的通道，或明确的握手失败。 */
   private waitForConnection(connection: DataConnection): Promise<TransferConnection> {
-    this.connecting.add(connection)
+    if (this.closed) { connection.close(); return Promise.reject(new Error('配对已经停止。')) }
     return new Promise(
       /** @param resolve 握手完成回调。 @param reject 握手失败回调。 @returns 无返回值。 */
       (resolve, reject) => {
+        let settled = false
         const timer = setTimeout(
           /** @returns 无返回值。 */
           () => fail(new Error('设备连接超时，当前网络可能无法穿透。请更换网络后重试。')), TRANSFER_CONNECT_TIMEOUT_MS)
         /** @returns 无返回值，移除仅用于握手的事件。 */
         const cleanup = (): void => {
+          settled = true
           clearTimeout(timer)
           this.connecting.delete(connection)
           connection.off('open', opened)
@@ -105,11 +120,14 @@ export class PublicTransferPeer {
           connection.off('error', fail)
         }
         /** @returns 无返回值，把后续数据事件交给通道适配器。 */
-        const opened = (): void => { cleanup(); resolve(new PeerTransferConnection(connection)) }
+        const opened = (): void => { if (settled) return; cleanup(); resolve(new PeerTransferConnection(connection)) }
         /** @param cause 握手失败原因。 @returns 无返回值，拒绝并释放底层连接。 */
-        const fail = (cause: Error): void => { cleanup(); reject(cause); connection.close() }
+        const fail = (cause: Error): void => { if (settled) return; cleanup(); reject(cause); connection.close() }
         /** @returns 无返回值。 */
         const closed = (): void => fail(new Error('对端未接受连接或已经离线，请重新扫码。'))
+        this.connecting.set(connection,
+          /** @returns 无返回值，主动取消不等待底层 close 或超时。 */
+          () => fail(new Error('配对已经停止。')))
         connection.once('open', opened)
         connection.once('close', closed)
         connection.once('error', fail)

@@ -107,6 +107,18 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     void sender.announce()
   }
 
+  /** @param cause 信令失败的公开说明。 @param canContinue 是否可以让已有数据通道继续判断结果。 @returns 无返回值，已接收完整的本地文件始终保留。 */
+  function handleSignalingFailure(cause: Error, canContinue: boolean): void {
+    state.signalingOnline = false
+    state.shareUrl = ''
+    state.qrDataUrl = ''
+    if (state.phase === TransferPhase.Completed && state.downloadUrl) {
+      state.notice = '文件已完整接收，配对连接已结束。仍可点击“保存文件”。'
+    } else if (canContinue && (state.phase === TransferPhase.Transferring || state.phase === TransferPhase.Connected)) {
+      state.notice = '公共配对服务已断开，已建立的设备连接将继续传输。请保持双方页面打开。'
+    } else fail(cause)
+  }
+
   /** @param current 当前异步会话序号。 @returns 使用官方公共服务的新网关。 */
   function createPeer(current: number): PublicTransferPeer {
     if (!window.isSecureContext || !window.RTCPeerConnection) throw new Error('请使用支持 WebRTC 的现代浏览器，并通过 HTTPS 网站打开。')
@@ -116,14 +128,10 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
       /** @returns 无返回值，保留已建立的直传连接。 */
       onDisconnected() {
         if (disposed || current !== generation) return
-        state.signalingOnline = false
-        state.shareUrl = ''
-        state.qrDataUrl = ''
-        if (state.phase === TransferPhase.Transferring || state.phase === TransferPhase.Connected) state.notice = '配对服务已断开，当前设备连接会继续尝试传输。'
-        else fail(new Error('公共配对服务已断开，请重新开始。'))
+        handleSignalingFailure(new Error('公共配对服务已断开，请重新开始。'), true)
       },
       /** @param cause 公共服务或设备协商错误。 @returns 无返回值。 */
-      onError(cause) { if (!disposed && current === generation) fail(cause) },
+      onError(cause) { if (!disposed && current === generation) handleSignalingFailure(cause, false) },
     })
   }
 

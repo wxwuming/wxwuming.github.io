@@ -68,7 +68,7 @@ async function createFixture(context, bytes = TEST_FILE_BYTES) {
   sending.remote = receiving
   receiving.remote = sending
   const content = Uint8Array.from({ length: bytes },
-    /** @param unused 未使用的数组占位值。 @param index 字节下标。 @returns 可复核的原始字节。 */
+    /** @param _unused 未使用的数组占位值。 @param index 字节下标。 @returns 可复核的原始字节。 */
     (_unused, index) => index % 251)
   const file = new File([content], '中文 文件.bin')
   const announced = Promise.withResolvers()
@@ -97,7 +97,7 @@ async function createFixture(context, bytes = TEST_FILE_BYTES) {
   const receiver = new TransferReceiverSession(receiving, {
     /** @param info 文件声明。 @returns 无返回值。 */
     onFile(info) { announced.resolve(info) },
-    /** @param count 已接收字节数。 @returns 无返回值。 */
+    /** @param _count 已接收字节数。 @returns 无返回值。 */
     onProgress(_count) {},
     /** @param blob 完整接收结果。 @returns 无返回值。 */
     onComplete(blob) { received.resolve(blob) },
@@ -158,9 +158,13 @@ test('实时直传：对端不确认时，最多发送一个窗口且进度不�
     fixture.receiver.start()
     await waitUntil(
       /** @returns 是否已经发出窗口末尾确认请求。 */
-      () => fixture.sending.sent.some((message) => message.type === TransferMessageKind.Checkpoint))
+      () => fixture.sending.sent.some(
+        /** @param message 发送端消息。 @returns 是否为窗口确认请求。 */
+        (message) => message.type === TransferMessageKind.Checkpoint))
     await nextTurn()
-    assert.equal(fixture.sending.sent.filter((message) => message.type === TransferMessageKind.Chunk).length, TRANSFER_WINDOW_CHUNKS)
+    assert.equal(fixture.sending.sent.filter(
+      /** @param message 发送端消息。 @returns 是否为正文块。 */
+      (message) => message.type === TransferMessageKind.Chunk).length, TRANSFER_WINDOW_CHUNKS)
     assert.deepEqual(fixture.progress, [])
     fixture.receiver.dispose()
     await assert.rejects(fixture.sent, /断开|取消/)
@@ -174,6 +178,24 @@ test('实时直传：错误的块序号或提前正文不会生成残缺下载',
     await assert.rejects(fixture.received, /确认前/)
   })
 
+test('实时直传：用户确认后仍拒绝乱序的正文数据块', { timeout: TEST_TIMEOUT_MS },
+  /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
+  async (context) => {
+    const fixture = await createFixture(context)
+    fixture.receiver.start()
+    await fixture.sending.send({ type: TransferMessageKind.Chunk, id: fixture.info.id, index: 1, data: new ArrayBuffer(TRANSFER_CHUNK_BYTES) })
+    await assert.rejects(fixture.received, /乱序|长度/)
+  })
+
+test('实时直传：未收到完整正文时拒绝完成消息', { timeout: TEST_TIMEOUT_MS },
+  /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
+  async (context) => {
+    const fixture = await createFixture(context)
+    fixture.receiver.start()
+    await fixture.sending.send({ type: TransferMessageKind.Complete, id: fixture.info.id })
+    await assert.rejects(fixture.received, /完整接收/)
+  })
+
 test('实时直传：待确认窗口超时后会明确失败并关闭连接', { timeout: TEST_TIMEOUT_MS },
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
@@ -181,7 +203,11 @@ test('实时直传：待确认窗口超时后会明确失败并关闭连接', { 
     const fixture = await createFixture(context)
     fixture.receiving.holdAcks = true
     fixture.receiver.start()
-    await waitUntil(() => fixture.sending.sent.some((message) => message.type === TransferMessageKind.Checkpoint))
+    await waitUntil(
+      /** @returns 是否已发出确认请求。 */
+      () => fixture.sending.sent.some(
+        /** @param message 已发送消息。 @returns 是否为窗口确认请求。 */
+        (message) => message.type === TransferMessageKind.Checkpoint))
     context.mock.timers.tick(TRANSFER_IDLE_TIMEOUT_MS)
     await assert.rejects(fixture.sent, /超时|断开/)
     assert.equal(fixture.sending.closed, true)
@@ -191,10 +217,18 @@ test('实时直传：非法容量、目录文件名、未知消息和错误配�
   /** @returns 无返回值。 */
   () => {
     const id = crypto.randomUUID()
-    assert.throws(() => parseTransferFileInfo({ id, name: 'file', size: MAX_TRANSFER_BYTES + 1 }), /文件声明/)
-    assert.throws(() => parseTransferFileInfo({ id, name: '../file', size: 0 }), /文件名/)
-    assert.throws(() => parseTransferMessage({ type: 'unknown', id }), /未知/)
-    assert.throws(() => parseTransferInvite('peer', 'invalid'), /链接/)
+    assert.throws(
+      /** @returns 超限文件的解析结果，预期抛错。 */
+      () => parseTransferFileInfo({ id, name: 'file', size: MAX_TRANSFER_BYTES + 1 }), /文件声明/)
+    assert.throws(
+      /** @returns 含目录文件名的解析结果，预期抛错。 */
+      () => parseTransferFileInfo({ id, name: '../file', size: 0 }), /文件名/)
+    assert.throws(
+      /** @returns 未知消息的解析结果，预期抛错。 */
+      () => parseTransferMessage({ type: 'unknown', id }), /未知/)
+    assert.throws(
+      /** @returns 无效配对地址的解析结果，预期抛错。 */
+      () => parseTransferInvite('peer', 'invalid'), /链接/)
     assert.equal(matchesTransferInvite({ version: TRANSFER_PROTOCOL_VERSION, token: id }, id), true)
     assert.equal(matchesTransferInvite({ version: TRANSFER_PROTOCOL_VERSION, token: crypto.randomUUID() }, id), false)
     assert.equal(matchesTransferInvite({ version: 0, token: id }, id), false)

@@ -1,64 +1,82 @@
-# 扫码即传前端
+# 扫码即传
 
-## 设计
+## 设计思路
 
-这是现有工具工作区中的功能扩展，沿用工具箱的浅色、绿色强调和原有按钮、输入框与图标。页面先提供选择文件和明确的上传动作，再展示二维码、有效期和下载链接；窄屏按照相同顺序垂直排列。
+功能部署在现有 GitHub Pages 静态站点中，使用 PeerJS 官方公共信令建立 WebRTC 数据连接，不需要个人云平台账号、API 密钥或自建文件服务。发送端选择本地文件并生成接收二维码，接收端扫码连接、核对文件名称与大小，主动确认后接收正文，最后点击保存文件。
 
-界面明确区分本地选文件与上传文件，只有用户点击“上传并生成二维码”后发送正文。上传回包及其中的独立撤销凭证只在当前组件内存中保存，不写入 localStorage。二维码只包含下载地址，不含撤销凭证。
+页面沿用既有工具工作区的浅色、绿色强调、按钮与图标。发送端按文件选择、分享动作、二维码的顺序组织；接收端聚焦连接状态、文件确认、进度和保存。窄屏按阅读顺序堆叠。
 
-## 架构与依赖
+双方需在传输期间保持页面打开。链接只对应当前在线会话，停止分享或关闭发送页面后失效，不提供临时云端文件留存，也不依赖服务端定时删除。已经接收完成的文件保存在接收页面的本地 Blob 中，保存前需保持接收页面打开。
+
+## 架构与模块职责
 
 ```text
-ToolsView.vue
-  → data/toolComponents.ts
-    → ScanTransferTool.vue
-      → useScanTransfer.ts → api.ts → 临时文件服务
-      → ScanTransferResult.vue
-
-shared/scan-transfer
-  → 前端和后端共同使用的协议、常量和边界校验
+ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
+  ├─ ScanTransferSender.vue → ScanTransferResult.vue
+  └─ ScanTransferReceive.vue
+       └─ composables/useScanTransfer.ts
+            ├─ transport/publicPeer.ts → PeerJS 官方公共服务
+            ├─ transport/peerConnection.ts → WebRTC 可靠数据通道
+            └─ protocol/sender.ts ↔ protocol/receiver.ts
 ```
 
-| 模块 | 功能与范围 |
+| 模块 | 功能与作用范围 |
 | --- | --- |
-| `ScanTransferTool.vue` | 服务状态、单文件选择/拖放、上传进度与取消、上传处理说明 |
-| `ScanTransferResult.vue` | 二维码、下载链接、剩余时间、复制与主动撤销入口 |
-| `useScanTransfer.ts` | 响应式状态与生命周期、上传/撤销流程、到期检查、二维码生成 |
-| `api.ts` | HTTP 限制查询、可取消的 XHR 上传、独立凭证撤销、响应校验 |
-| `configuration.ts` | 文件服务来源解析与 HTTPS 页面配置校验 |
-| `countdown.ts` | 服务端时间差与单调时钟的倒计时，不要求两端系统时钟同步 |
-| `types.ts` | 上传输入、稳定页面状态、上下文和组件属性类型 |
-| `constants.ts` | 页面阶段、请求超时和二维码输出规格 |
+| `ScanTransferTool.vue` | 根据哈希路由选择角色；配对地址变化时重建接收页面 |
+| `ScanTransferSender.vue` | 单文件选择/拖放、生成分享、发送确认进度、停止分享 |
+| `ScanTransferReceive.vue` | 自动建立连接、展示文件声明、主动开始接收、保存附件 |
+| `ScanTransferResult.vue` | 接收链接、二维码、复制链接和保存二维码 |
+| `TransferProgress.vue` | 两个角色共用的真实字节进度 |
+| `composables/useScanTransfer.ts` | 页面状态、异步代际隔离、网络会话与 Blob URL 生命周期 |
+| `transport/publicPeer.ts` | 公共信令身份、入站/出站握手、连接超时与关闭 |
+| `transport/peerConnection.ts` | 将 PeerJS 异步编码和事件适配成内部可靠消息通道 |
+| `protocol/sender.ts` | 本地文件分块读取、窗口确认、最终完整接收确认 |
+| `protocol/receiver.ts` | 接收确认、序号与长度校验、组装完整附件、取消时释放缓存 |
+| `protocol/pending.ts` | 单个窗口的确认等待与超时释放 |
+| `protocol/validation.ts` | 配对地址、文件名、文件容量、消息字段和版本边界 |
+| `protocol/invite.ts` | 保留站点路径的 GitHub Pages 哈希路由接收链接 |
+| `protocol/constants.ts` | 协议版本、消息种类、容量、窗口与超时 |
+| `viewConstants.ts` | 页面角色、交互阶段与二维码规格 |
+| `types/` | 按协议、通道、公共信令和页面状态分层的稳定类型 |
+| `styles.css` | 限定在功能根节点内的表单和接收页共享样式 |
 
-运行依赖只有已有的 Vue 3 与 `qrcode`，共享协议使用原生 TypeScript。浏览器的 XMLHttpRequest 提供上传进度，AbortController 管理取消与卸载，剪贴板不可用时保留只读链接供手动选择。
+依赖方向为视图 → composable → transport/protocol → 类型与常量。协议不依赖 Vue 或 PeerJS，可以使用成对可靠通道独立验证。运行依赖复用已有 Vue 3、Vue Router、qrcode，并增加 PeerJS 1.5.5；PeerJS 内部使用 BinaryPack 编码混合控制消息与二进制数据。
 
-## 配置
+## 连接与部署
 
-`configuration.ts` 读取构建时的 `VITE_TRANSFER_API_URL`。开发模式留空时，由根目录 [vite.config.ts](../../../vite.config.ts) 将 `/api/scan-transfer` 同域代理到 `http://127.0.0.1:8787`；生产构建必须配置不含路径的文件服务来源，HTTPS 网页只接受 HTTPS 服务。变量示例见 [.env.example](../../../.env.example)。
+`new Peer({ secure: true })` 使用官方公共信令以及 SDK 默认 STUN/TURN 配置。TURN 在需要时转发传输数据，因此界面明确说明可能经过公共中继；不声称文件永远不经过其他服务器。公共服务的可用性和网络策略不受本站控制，部分公网环境仍可能无法连接。
 
-GitHub Pages 的 [发布流程](../../../.github/workflows/deploy.yml) 将仓库变量 `TRANSFER_API_URL` 注入 `VITE_TRANSFER_API_URL`；未配置时禁用上传。Pages 仅发布前端，文件服务需要独立部署，并将临时文件持久化到专用存储目录。运行方式、服务端变量及重启恢复规则见 [文件服务说明](../../../server/scan-transfer/README.md)。
+直接执行 `npm run build`，按既有 [.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml) 发布 `dist/`。无需设置传输服务来源环境变量，也无需启动其他进程。本机开发使用 `npm run dev`，`localhost` 属于浏览器认可的开发安全上下文；手机使用应打开已部署的 HTTPS 地址。浏览器会拒绝非安全上下文中的连接。
 
-## 状态
+接收链接位于 `#/tools?tool=scan-transfer&receive=…&key=…`，配对信息处于 URL 哈希中，不作为 Pages 的 HTTP 查询参数。信令协商仍会交换版本和随机配对凭证；该凭证仅用于隔离当前会话，不等价于接收者身份认证。持有链接的人可以连接接收。页面不将配对状态或文件正文写入 localStorage。
 
-`TransferPhase` 固定值使用 `as const` 并派生类型。连接成功后才允许选择和上传；上传期间可以取消。链接有效时保留当前文件，撤销后才能换文件，避免无意遗留多个未撤销上传。到期时移除可用链接与二维码，保留重新上传入口。
+## 协议与资源边界
 
-组件卸载会中止进行中的上传和控制请求，并释放事件监听和计时器。已成功上传的文件继续由服务端按有效期管理；重新打开工具不会找回上次会话的撤销凭证。
+- 单文件最多 100 MiB；接收端需要在内存中组装文件。
+- 每个正文块最多 16 KiB，每 16 块等待一次接收确认，使网络队列按窗口推进。
+- 接收端点击开始前只交换文件名称与大小，不传正文。
+- 每块校验文件标识、顺序和预期长度，总字节数一致后才提供保存链接。正文以 `application/octet-stream` 组装，不渲染为页面内容。
+- 发送端以对端确认更新进度；最后收到 `Received` 才宣布完整送达。
+- 每个发送页面同时服务一个接收设备，其他连接被拒绝；完成或取消后可重新扫码。
+- 公共信令和设备握手最多等待 25 秒，传输窗口/新数据最多等待 30 秒，已连接但未确认接收的占用最多保留 2 分钟。
+- 停止、切换工具、换接收链接或卸载组件时关闭连接，取消计时器，释放未完成缓存和对象 URL。停止分享不能收回对方已经接收的文件。
 
-取消请求时，文件正文可能已被服务端完整接收，网页尚未拿到回包。此时不能承诺文件立即删除，界面会明确提示已接收内容仍按有效期清理。倒计时采用回包中的 `createdAt` / `expiresAt` 时间差和 `performance.now()`，避免客户端系统时钟提前、落后或被调整导致状态跳变；网络回包耗时可能造成少量显示偏差，实际下载资格始终由服务端检查。
+## 验证
+
+`npm test` 中的直传协议测试覆盖接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、Pages 项目路径链接。`npm run build` 校验前端 TypeScript 并生成完全静态产物。
+
+协议测试不能证明手机移动网络与公共 TURN 在实际环境中可达。发布后仍需使用真实的电脑宽带和手机移动网络检查连接、传输和保存；扫码应用能力不够时应切换系统浏览器。
 
 ## 公共能力索引
 
-增加工具或通用能力前，可先在以下位置查询，避免重复实现：
+增加或修改通用能力前，先在以下位置查询并复用：
 
-| 需求 | 现有位置与能力 |
+| 需求 | 现有能力 |
 | --- | --- |
-| 工具固定标识、最近使用数量、偏好事件 | `src/constants/tools.ts`：`ToolId`、`RECENT_TOOLS_LIMIT`、`ToolPreferenceEvent` |
-| 工具分组、描述与关键词 | `src/data/tools.ts`：`toolGroups`、`allTools`、`getToolGroup` |
-| 工具标识校验 | `src/utils/toolId.ts`：`isToolId` |
-| 收藏与最近使用 | `src/services/toolPreferences.ts`：`readRecentToolIds`、`recordRecentTool`、`readFavoriteToolIds`、`toggleFavoriteTool` |
-| 工具组件懒加载 | `src/data/toolComponents.ts`：`toolComponents`；按 `ToolId` 完整校验注册 |
-| 共享传输路径、请求头与时间/容量单位 | `shared/scan-transfer/constants.ts` |
-| 文件名与接口响应校验 | `shared/scan-transfer/validation.ts`：`validateTransferFileName`、`parseTransferLimits`、`parseTransferReceipt` |
-| 临时文件 HTTP 服务、存储与删除 | `server/scan-transfer`，见该目录 README |
-
-现有 `src/data/tools.ts` 继续转导出原有类型、偏好事件与方法，已有首页和快速搜索不需要更换导入路径。
+| 工具标识、目录、组件懒加载 | `src/constants/tools.ts`、`src/data/tools.ts`、`src/data/toolComponents.ts` |
+| 收藏与最近使用 | `src/services/toolPreferences.ts` |
+| 消息固定值、容量与时间边界 | `protocol/constants.ts` |
+| 文件名、文件声明、配对凭证、消息校验 | `protocol/validation.ts` |
+| 接收链接生成 | `protocol/invite.ts` |
+| 可替换可靠通道 | `types/transport.ts` 的 `TransferConnection` |
+| 传输确认与失败边界 | `protocol/sender.ts`、`protocol/receiver.ts`、`protocol/pending.ts` |

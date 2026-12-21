@@ -1,4 +1,4 @@
-# 静态站点构建与发布；独立文件服务来源通过仓库变量在构建时注入。
+# 静态站点构建与发布；扫码即传使用公共配对服务，无须额外部署文件后端。
 name: Deploy to GitHub Pages
 
 on:
@@ -32,8 +32,6 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-        env:
-          VITE_TRANSFER_API_URL: ${{ vars.TRANSFER_API_URL }}
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

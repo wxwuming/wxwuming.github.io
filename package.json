@@ -5,9 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && tsc -p tsconfig.transfer.json && vite build",
-    "dev:transfer": "node --experimental-strip-types --watch server/scan-transfer/main.ts",
-    "start:transfer": "node --experimental-strip-types server/scan-transfer/main.ts",
+    "build": "vue-tsc -b && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "preview": "vite preview"
   },

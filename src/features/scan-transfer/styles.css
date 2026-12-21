@@ -1,0 +1,29 @@
+/* 扫码即传表单与接收页的共享样式，全部限定在功能根节点内。 */
+.scan-transfer-tool .scan-transfer-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .95fr); gap: 28px; align-items: start; }
+.scan-transfer-tool .scan-transfer-session-note { margin: 0 0 24px; padding: 14px 16px; border-radius: 10px; background: #eef3e6; color: #4d603f; font-size: 13px; line-height: 1.8; }
+.scan-transfer-tool .scan-transfer-warning { padding: 12px 15px; margin: 0 0 22px; border-radius: 9px; background: #fff5dc; color: #73511d; font-size: 12px; line-height: 1.8; }
+.scan-transfer-tool .scan-transfer-upload { min-width: 0; }
+.scan-transfer-tool .scan-transfer-upload h3 { margin: 0 0 14px; color: #303b35; font-size: 16px; }
+.scan-transfer-tool .scan-transfer-drop { position: relative; display: grid; min-height: 200px; justify-items: center; align-content: center; gap: 14px; padding: 24px 16px; border: 1px dashed #a8b49f; border-radius: 13px; background: #f7f8f3; color: #65745c; text-align: center; }
+.scan-transfer-tool .scan-transfer-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.scan-transfer-tool .scan-transfer-drop strong { color: #35422f; font-size: 14px; }
+.scan-transfer-tool .scan-transfer-drop > span { font-size: 11px; line-height: 1.7; }
+.scan-transfer-tool .scan-transfer-drop:focus-within { outline: 2px solid #5d754a; outline-offset: 3px; }
+.scan-transfer-tool .scan-transfer-drop.dragging { border-color: #5b793c; background: #edf5e2; }
+.scan-transfer-tool .scan-transfer-drop.disabled { border-style: solid; border-color: #d9dfd2; }
+.scan-transfer-tool .scan-transfer-drop.disabled input { cursor: default; }
+.scan-transfer-tool .scan-transfer-file { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; color: #56694a; }
+.scan-transfer-tool .scan-transfer-file > svg { flex: 0 0 auto; margin-top: 3px; }
+.scan-transfer-tool .scan-transfer-file > div { display: grid; min-width: 0; gap: 5px; }
+.scan-transfer-tool .scan-transfer-file strong { color: #35402f; font-size: 13px; overflow-wrap: anywhere; }
+.scan-transfer-tool .scan-transfer-file span { color: #66705f; font-size: 12px; font-variant-numeric: tabular-nums; }
+.scan-transfer-tool .scan-transfer-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.scan-transfer-tool .scan-transfer-help { margin-top: 22px; color: #626b5d; font-size: 12px; line-height: 1.85; }
+.scan-transfer-tool .scan-transfer-notice, .scan-transfer-tool .scan-transfer-status { color: #435e32; font-size: 13px; line-height: 1.8; }
+.scan-transfer-tool .scan-transfer-notice { margin: 20px 0 0; }
+.scan-transfer-tool .scan-transfer-footnote { margin: 26px 0 0; padding-top: 20px; border-top: 1px solid #dfe3d9; color: #66705f; font-size: 11px; line-height: 1.8; }
+.scan-transfer-tool .scan-transfer-receive { padding: 28px; border-radius: 13px; background: #f1f3ec; color: #56694a; }
+.scan-transfer-tool .scan-transfer-receive h3 { margin: 20px 0 10px; color: #303b35; font-size: 20px; overflow-wrap: anywhere; }
+.scan-transfer-tool .scan-transfer-receive > p { color: #5e6957; font-size: 13px; line-height: 1.8; }
+@media (max-width: 1100px) { .scan-transfer-tool .scan-transfer-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 600px) { .scan-transfer-tool .scan-transfer-receive { padding: 22px 18px; } }

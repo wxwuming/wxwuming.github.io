@@ -11,7 +11,7 @@ function requireRecord(value: unknown): Record<string, unknown> {
 /** @param value 原始文件名。 @returns 可以用于附件名称的文件名。 */
 export function validateTransferFileName(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || value === '.' || value === '..'
-    || Array.from(value).length > MAX_FILE_NAME_LENGTH || /[\x00-\x1f\x7f/\\]/u.test(value)) throw new Error('文件名无效，请使用不含路径且不超过 180 个字符的名称。')
+    || Array.from(value).length > MAX_FILE_NAME_LENGTH || /[\x00-\x1f\x7f/\\]/u.test(value)) throw new Error(`文件名无效，请使用不含路径且不超过 ${MAX_FILE_NAME_LENGTH} 个字符的名称。`)
   encodeURIComponent(value)
   return value
 }

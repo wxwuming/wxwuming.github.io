@@ -1,7 +1,7 @@
 <!-- 工具箱工作区：管理导航、收藏和布局，工具组件与目录由专用模块注册。 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import IconGlyph from '../components/IconGlyph.vue'
 import { ToolId, TOOL_COUNT_DIGITS } from '../constants/tools'
 import { toolComponents } from '../data/toolComponents'
@@ -44,10 +44,10 @@ const activeIsFavorite = computed(
   () => favoriteIds.value.includes(activeTool.value))
 const processingTitle = computed(
   /** @returns 当前工具实际采用的处理方式。 */
-  () => activeTool.value === ToolId.ScanTransfer ? '文件临时上传' : '浏览器内处理')
+  () => activeTool.value === ToolId.ScanTransfer ? '浏览器实时直传' : '浏览器内处理')
 const processingDescription = computed(
   /** @returns 与当前工具一致的隐私说明。 */
-  () => activeTool.value === ToolId.ScanTransfer ? '上传后扫码下载，文件到期自动删除。' : '文件与内容在当前页面完成处理。')
+  () => activeTool.value === ToolId.ScanTransfer ? '双方在线实时传输，使用公共配对与网络辅助服务。' : '文件与内容在当前页面完成处理。')
 
 /** @returns 无返回值，同步当前浏览器的收藏列表。 */
 function syncFavorites(): void {
@@ -94,8 +94,11 @@ async function setActiveTool(toolId: ToolId): Promise<void> {
 /** @param toolId 用户选择的工具标识。 @returns 工作区及路由更新完成的 Promise。 */
 async function selectTool(toolId: ToolId): Promise<void> {
   await setActiveTool(toolId)
-  if (route.query.tool !== toolId) {
-    await router.replace({ query: { ...route.query, tool: toolId } })
+  if (route.query.tool !== toolId || route.query.receive !== undefined || route.query.key !== undefined) {
+    const query: LocationQueryRaw = { ...route.query, tool: toolId }
+    delete query.receive
+    delete query.key
+    await router.replace({ query })
   }
 }
 

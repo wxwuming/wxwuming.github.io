@@ -13,7 +13,7 @@ const state = transfer.state
 
 <template>
   <div class="tool-panel scan-transfer-tool">
-    <div class="tool-title-row"><div><h2>接收文件</h2><p>连接发送端，确认文件后开始接收。</p></div><span class="privacy-chip">扫码即传</span></div>
+    <div class="tool-title-row"><div><h1 class="scan-transfer-receive-heading">接收文件</h1><p>连接发送端，确认文件后开始接收。</p></div><span class="privacy-chip">扫码即传</span></div>
     <p class="scan-transfer-session-note">请保持发送端和当前页面打开。接收完成后，点击“保存文件”。</p>
     <section class="scan-transfer-receive" aria-label="文件接收状态" :aria-busy="state.phase === TransferPhase.Connecting">
       <IconGlyph name="document" :size="32" />

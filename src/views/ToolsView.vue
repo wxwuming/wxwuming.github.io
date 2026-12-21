@@ -24,6 +24,9 @@ const activeTool = ref<ToolId>(initialTool)
 const workspaceRef = ref<HTMLElement | null>(null)
 const workspaceMinHeight = ref(0)
 const favoriteIds = ref<ToolId[]>(readFavoriteToolIds())
+const receivingTransfer = computed(
+  /** @returns 是否应直接展示紧凑接收面板，避免手机先浏览完整工具目录。 */
+  () => activeTool.value === ToolId.ScanTransfer && (route.query.receive !== undefined || route.query.key !== undefined))
 
 recordRecentTool(initialTool)
 
@@ -121,7 +124,7 @@ onBeforeUnmount(
 
 <template>
   <section class="toolbox-page page-width">
-    <header class="toolbox-intro">
+    <header v-if="!receivingTransfer" class="toolbox-intro">
       <div>
         <p class="eyebrow">工具箱 / {{ allTools.length }} 项工具</p>
         <h1>网页工具箱</h1>
@@ -129,15 +132,15 @@ onBeforeUnmount(
       <p>选择一个工具，在同一工作区完成转换、编码、校验与文本处理。每个工具都有独立链接，可以直接打开、分享或收藏。</p>
     </header>
 
-    <div class="toolbox-statusbar" aria-label="工具箱状态">
+    <div v-if="!receivingTransfer" class="toolbox-statusbar" aria-label="工具箱状态">
       <span><i></i> 工具可用</span>
       <span>Ctrl K 快速搜索</span>
       <span>{{ processingTitle }}</span>
       <span>无需安装</span>
     </div>
 
-    <div class="tools-layout">
-      <aside class="tool-sidebar" aria-label="工具导航">
+    <div class="tools-layout" :class="{ 'transfer-receive-layout': receivingTransfer }">
+      <aside v-if="!receivingTransfer" class="tool-sidebar" aria-label="工具导航">
         <div class="sidebar-heading">
           <span>全部工具</span>
           <code>{{ String(allTools.length).padStart(TOOL_COUNT_DIGITS, '0') }}</code>
@@ -175,9 +178,9 @@ onBeforeUnmount(
       <div
         ref="workspaceRef"
         class="tool-workspace"
-        :style="workspaceMinHeight ? { minHeight: `${workspaceMinHeight}px` } : undefined"
+        :style="!receivingTransfer && workspaceMinHeight ? { minHeight: `${workspaceMinHeight}px` } : undefined"
       >
-        <div class="workspace-toolbar" aria-live="polite">
+        <div v-if="!receivingTransfer" class="workspace-toolbar" aria-live="polite">
           <div class="workspace-current">
             <span class="workspace-icon"><IconGlyph :name="activeToolMeta?.icon || 'document'" :size="16" /></span>
             <span><small>当前工具</small><strong>{{ activeToolMeta?.label }}</strong></span>
@@ -202,3 +205,8 @@ onBeforeUnmount(
     </div>
   </section>
 </template>
+
+<style scoped>
+.transfer-receive-layout { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin: 0 auto; padding-top: 0; }
+.transfer-receive-layout .tool-workspace { min-height: 0; }
+</style>

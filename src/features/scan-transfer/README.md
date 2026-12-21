@@ -4,7 +4,7 @@
 
 功能部署在现有 GitHub Pages 静态站点中，使用 PeerJS 官方公共信令建立 WebRTC 数据连接，不需要个人云平台账号、API 密钥或自建文件服务。发送端选择本地文件并生成接收二维码，接收端扫码连接、核对文件名称与大小，主动确认后接收正文，最后点击保存文件。
 
-页面沿用既有工具工作区的浅色、绿色强调、按钮与图标。发送端按文件选择、分享动作、二维码的顺序组织；接收端聚焦连接状态、文件确认、进度和保存。窄屏按阅读顺序堆叠。
+页面沿用既有工具工作区的浅色、绿色强调、按钮与图标。发送端按文件选择、分享动作、二维码的顺序组织；接收链接直接展示单列文件面板，以“接收文件”为主标题，隐藏工具箱简介、目录和工作区工具栏，让手机扫码后直接进入连接、确认、进度和保存流程。窄屏按阅读顺序堆叠。
 
 双方需在传输期间保持页面打开。链接只对应当前在线会话，停止分享或关闭发送页面后失效，不提供临时云端文件留存，也不依赖服务端定时删除。已经接收完成的文件保存在接收页面的本地 Blob 中，保存前需保持接收页面打开。
 
@@ -14,14 +14,16 @@
 ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
   ├─ ScanTransferSender.vue → ScanTransferResult.vue
   └─ ScanTransferReceive.vue
-       └─ composables/useScanTransfer.ts
-            ├─ transport/publicPeer.ts → PeerJS 官方公共服务
-            ├─ transport/peerConnection.ts → WebRTC 可靠数据通道
-            └─ protocol/sender.ts ↔ protocol/receiver.ts
+
+发送与接收组件 → composables/useScanTransfer.ts
+  ├─ transport/publicPeer.ts → PeerJS 官方公共服务
+  ├─ transport/peerConnection.ts → WebRTC 可靠数据通道
+  └─ protocol/sender.ts ↔ protocol/receiver.ts
 ```
 
 | 模块 | 功能与作用范围 |
 | --- | --- |
+| `src/views/ToolsView.vue` | 接收链接使用紧凑单列工作区；发送页面和其他工具保留完整目录 |
 | `ScanTransferTool.vue` | 根据哈希路由选择角色；配对地址变化时重建接收页面 |
 | `ScanTransferSender.vue` | 单文件选择/拖放、生成分享、发送确认进度、停止分享 |
 | `ScanTransferReceive.vue` | 自动建立连接、展示文件声明、主动开始接收、保存附件 |
@@ -40,7 +42,7 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 | `types/` | 按协议、通道、公共信令和页面状态分层的稳定类型 |
 | `styles.css` | 限定在功能根节点内的表单和接收页共享样式 |
 
-依赖方向为视图 → composable → transport/protocol → 类型与常量。协议不依赖 Vue 或 PeerJS，可以使用成对可靠通道独立验证。运行依赖复用已有 Vue 3、Vue Router、qrcode，并增加 PeerJS 1.5.5；PeerJS 内部使用 BinaryPack 编码混合控制消息与二进制数据。
+依赖方向为视图 → composable → transport/protocol → 类型与常量。协议不依赖 Vue 或 PeerJS，可以使用成对可靠通道独立验证。运行依赖复用已有 Vue 3、Vue Router、qrcode，并增加 PeerJS（当前锁定 1.5.5）；PeerJS 内部使用 BinaryPack 编码混合控制消息与二进制数据。
 
 ## 连接与部署
 
@@ -59,13 +61,20 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 - 发送端以对端确认更新进度；最后收到 `Received` 才宣布完整送达。
 - 每个发送页面同时服务一个接收设备，其他连接被拒绝；完成或取消后可重新扫码。
 - 公共信令和设备握手最多等待 25 秒，传输窗口/新数据最多等待 30 秒，已连接但未确认接收的占用最多保留 2 分钟。
+- 公共信令掉线后不再提供新配对链接，已经建立的数据通道继续独立判断传输结果。完整接收后的本地文件不会因后续信令错误或发送端离线而丢失；保存前仍需保持接收页面打开。
 - 停止、切换工具、换接收链接或卸载组件时关闭连接，取消计时器，释放未完成缓存和对象 URL。停止分享不能收回对方已经接收的文件。
 
 ## 验证
 
-`npm test` 中的直传协议测试覆盖接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、Pages 项目路径链接。`npm run build` 校验前端 TypeScript 并生成完全静态产物。
+`npm test` 包含以下直传验证：
 
-协议测试不能证明手机移动网络与公共 TURN 在实际环境中可达。发布后仍需使用真实的电脑宽带和手机移动网络检查连接、传输和保存；扫码应用能力不够时应切换系统浏览器。
+- `tests/scanTransferP2p.test.mjs`：接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、Pages 项目路径链接。
+- `tests/scanTransferLifecycle.test.mjs`：完整结果在信令结束后仍可保存、信令掉线后当前接收继续、信令网络错误分类，以及未打开的握手在停止时立即拒绝并清理监听器。
+- `tests/scanTransferRoute.test.mjs`：真实 Vue 路由与组件的服务端渲染，确认接收链接直达文件面板，发送页面和其他工具仍保留工具目录。
+
+`npm run build` 校验前端 TypeScript 并生成完全静态产物；Pages 工作流先运行测试，再构建与发布。
+
+自动化使用受控通道与信令身份，不覆盖完整的浏览器文件传输、移动端视觉或真机公网连通性，也不能证明公共 TURN 在实际网络中可达。发布后仍需使用真实的电脑宽带和手机移动网络检查连接、传输和保存，并检查窄屏显示；扫码应用能力不够时应切换系统浏览器。
 
 ## 公共能力索引
 
@@ -78,5 +87,8 @@ ToolsView.vue → data/toolComponents.ts → ScanTransferTool.vue
 | 消息固定值、容量与时间边界 | `protocol/constants.ts` |
 | 文件名、文件声明、配对凭证、消息校验 | `protocol/validation.ts` |
 | 接收链接生成 | `protocol/invite.ts` |
+| 公共信令身份、握手超时与取消 | `transport/publicPeer.ts` |
+| PeerJS 数据消息适配与监听器释放 | `transport/peerConnection.ts` |
 | 可替换可靠通道 | `types/transport.ts` 的 `TransferConnection` |
 | 传输确认与失败边界 | `protocol/sender.ts`、`protocol/receiver.ts`、`protocol/pending.ts` |
+| 页面会话与下载对象 URL 生命周期 | `composables/useScanTransfer.ts` |

@@ -23,6 +23,7 @@
 .scan-transfer-tool .scan-transfer-notice { margin: 20px 0 0; }
 .scan-transfer-tool .scan-transfer-footnote { margin: 26px 0 0; padding-top: 20px; border-top: 1px solid #dfe3d9; color: #66705f; font-size: 11px; line-height: 1.8; }
 .scan-transfer-tool .scan-transfer-receive { padding: 28px; border-radius: 13px; background: #f1f3ec; color: #56694a; }
+.scan-transfer-tool .scan-transfer-receive-heading { margin: 0; color: var(--ink); font-size: clamp(29px, 3.5vw, 40px); letter-spacing: -.03em; }
 .scan-transfer-tool .scan-transfer-receive h3 { margin: 20px 0 10px; color: #303b35; font-size: 20px; overflow-wrap: anywhere; }
 .scan-transfer-tool .scan-transfer-receive > p { color: #5e6957; font-size: 13px; line-height: 1.8; }
 @media (max-width: 1100px) { .scan-transfer-tool .scan-transfer-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; } }

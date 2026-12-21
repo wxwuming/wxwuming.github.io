@@ -1,11 +1,14 @@
 /** 浏览器直传协议集成验证：使用成对可靠通道覆盖正文、确认窗口、取消与非法输入。 */
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import test from 'node:test'
+import { pack, unpack } from 'peerjs-js-binarypack'
 import { TRANSFER_CHUNK_BYTES, TRANSFER_IDLE_TIMEOUT_MS, TRANSFER_PROTOCOL_VERSION, TRANSFER_WINDOW_CHUNKS, MAX_TRANSFER_BYTES, TransferMessageKind } from '../src/features/scan-transfer/protocol/constants.ts'
 import { createTransferInviteUrl } from '../src/features/scan-transfer/protocol/invite.ts'
 import { TransferReceiverSession } from '../src/features/scan-transfer/protocol/receiver.ts'
 import { TransferSenderSession } from '../src/features/scan-transfer/protocol/sender.ts'
+import { PeerTransferConnection } from '../src/features/scan-transfer/transport/peerConnection.ts'
 import { matchesTransferInvite, parseTransferFileInfo, parseTransferInvite, parseTransferMessage } from '../src/features/scan-transfer/protocol/validation.ts'
 import { TransferConnection } from '../src/features/scan-transfer/types/transport.ts'
 
@@ -61,12 +64,72 @@ class MemoryConnection extends TransferConnection {
   }
 }
 
-/** @param context 当前测试上下文。 @param bytes 文件字节数。 @returns 两个真实协议会话和完成结果。 */
-async function createFixture(context, bytes = TEST_FILE_BYTES) {
+/** PeerJS 1.5.5 binary 连接的等效实现：超长消息经内部分块重装后以 Uint8Array 解码。 */
+class PeerJsDataConnection extends EventEmitter {
+  /** 通道是否打开。 */
+  open = true
+  /** 接入时的元数据。 */
+  metadata = null
+  /** 对端通道。 */
+  remote = null
+  /** @param message 发往对端的协议消息。 @returns 消息入队完成的 Promise。 */
+  async send(message) {
+    if (!this.open || !this.remote?.open) throw new Error('通道已经关闭。')
+    const delivered = emulatePeerJsBinary(message)
+    queueMicrotask(
+      /** @returns 无返回值，把 PeerJS 解码结果投递给对端。 */
+      () => { if (this.remote.open) this.remote.emit('data', delivered) })
+  }
+  /** @returns 无返回值，关闭本端并通知对端。 */
+  close() {
+    if (!this.open) return
+    this.open = false
+    if (this.remote?.open) {
+      this.remote.open = false
+      this.remote.emit('close')
+    }
+  }
+}
+
+/** @param message 协议消息。 @returns 模拟 PeerJS binary 序列化与分块解码后的消息。 */
+function emulatePeerJsBinary(message) {
+  const packed = pack(message)
+  const chunkedMTU = 16300
+  if (packed.byteLength <= chunkedMTU) return unpack(packed)
+  const chunks = []
+  for (let offset = 0; offset < packed.byteLength; offset += chunkedMTU) {
+    chunks.push(new Uint8Array(packed.slice(offset, offset + chunkedMTU)))
+  }
+  const joined = new Uint8Array(packed.byteLength)
+  let position = 0
+  for (const chunk of chunks) {
+    joined.set(chunk, position)
+    position += chunk.byteLength
+  }
+  return unpack(joined)
+}
+
+/** @returns 使用真实 PeerJS 适配器包装的一对数据连接。 */
+function createPeerJsConnections() {
+  const sendingRaw = new PeerJsDataConnection()
+  const receivingRaw = new PeerJsDataConnection()
+  sendingRaw.remote = receivingRaw
+  receivingRaw.remote = sendingRaw
+  return { sending: new PeerTransferConnection(sendingRaw), receiving: new PeerTransferConnection(receivingRaw) }
+}
+
+/** @returns 一对通过内存消息异步投递的连接。 */
+function createMemoryConnections() {
   const sending = new MemoryConnection()
   const receiving = new MemoryConnection()
   sending.remote = receiving
   receiving.remote = sending
+  return { sending, receiving }
+}
+
+/** @param context 当前测试上下文。 @param bytes 文件字节数。 @param createConnections 连接创建函数。 @returns 两个真实协议会话和完成结果。 */
+async function createFixture(context, bytes = TEST_FILE_BYTES, createConnections = createMemoryConnections) {
+  const { sending, receiving } = createConnections()
   const content = Uint8Array.from({ length: bytes },
     /** @param _unused 未使用的数组占位值。 @param index 字节下标。 @returns 可复核的原始字节。 */
     (_unused, index) => index % 251)
@@ -136,6 +199,16 @@ test('实时直传：接收者确认前没有正文，跨窗口传输的中文�
     assert.ok(fixture.receiving.sent.some(
       /** @param message 接收端消息。 @returns 是否存在窗口确认。 */
       (message) => message.type === TransferMessageKind.Ack))
+  })
+
+test('实时直传：PeerJS 分块重装后以 Uint8Array 解码的大数据块仍可完整接收', { timeout: TEST_TIMEOUT_MS },
+  /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
+  async (context) => {
+    const fixture = await createFixture(context, TRANSFER_CHUNK_BYTES * 2 + 7, createPeerJsConnections)
+    fixture.receiver.start()
+    const blob = await fixture.received
+    await fixture.sent
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), fixture.content)
   })
 
 test('实时直传：零字节文件也需要最终确认并得到可保存结果', { timeout: TEST_TIMEOUT_MS },

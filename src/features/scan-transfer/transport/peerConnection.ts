@@ -3,6 +3,23 @@ import type { DataConnection } from 'peerjs'
 import type { TransferMessage } from '../types/protocol.ts'
 import { TransferConnection, type TransferErrorHandler, type TransferMessageHandler, type TransferVoidHandler } from '../types/transport.ts'
 
+/**
+ * PeerJS 1.5.5 的 binary 序列化会用内部分块重装超过 16300 字节的消息，
+ * 重装后的缓冲区是 Uint8Array，导致 BinaryPack 解出的二进制正文不是 ArrayBuffer。
+ * 这里统一复制为独立 ArrayBuffer，协议层保持严格校验。
+ * @param value PeerJS 解码后的未知数据。
+ * @returns 二进制正文字段已归一化的消息。
+ */
+function normalizeIncomingMessage(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  const record = value as Record<string, unknown>
+  if (!ArrayBuffer.isView(record.data)) return value
+  const view = record.data
+  const copy = new Uint8Array(view.byteLength)
+  copy.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
+  return { ...record, data: copy.buffer }
+}
+
 /** 已打开的 PeerJS 数据连接，不在 Vue 响应式系统中代理。 */
 export class PeerTransferConnection extends TransferConnection {
   /** 原始连接上的配对信息。 */
@@ -46,7 +63,8 @@ export class PeerTransferConnection extends TransferConnection {
   }
   /** @param value PeerJS 解码后的未知数据。 @returns 无返回值。 */
   private readonly handleData = (value: unknown): void => {
-    for (const handler of this.messageHandlers) handler(value)
+    const message = normalizeIncomingMessage(value)
+    for (const handler of this.messageHandlers) handler(message)
   }
   /** @param cause 底层错误。 @returns 无返回值。 */
   private readonly handleError = (cause: Error): void => {

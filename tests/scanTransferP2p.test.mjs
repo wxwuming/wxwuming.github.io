@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import test from 'node:test'
 import { pack, unpack } from 'peerjs-js-binarypack'
-import { TRANSFER_CHUNK_BYTES, TRANSFER_IDLE_TIMEOUT_MS, TRANSFER_PROTOCOL_VERSION, TRANSFER_WINDOW_CHUNKS, MAX_TRANSFER_BYTES, TransferMessageKind } from '../src/features/scan-transfer/protocol/constants.ts'
+import { TRANSFER_CHUNK_BYTES, TRANSFER_IDLE_TIMEOUT_MS, TRANSFER_PROTOCOL_VERSION, TRANSFER_WINDOW_CHUNKS, LARGE_TRANSFER_WARNING_BYTES, MAX_TRANSFER_BYTES, TransferMessageKind } from '../src/features/scan-transfer/protocol/constants.ts'
 import { createTransferInviteUrl } from '../src/features/scan-transfer/protocol/invite.ts'
 import { TransferReceiverSession } from '../src/features/scan-transfer/protocol/receiver.ts'
 import { TransferSenderSession } from '../src/features/scan-transfer/protocol/sender.ts'
@@ -290,6 +290,8 @@ test('实时直传：非法容量、目录文件名、未知消息和错误配�
   /** @returns 无返回值。 */
   () => {
     const id = crypto.randomUUID()
+    assert.equal(parseTransferFileInfo({ id, name: 'large-file.bin', size: LARGE_TRANSFER_WARNING_BYTES + 1 }).size, LARGE_TRANSFER_WARNING_BYTES + 1)
+    assert.equal(parseTransferFileInfo({ id, name: 'limit-file.bin', size: MAX_TRANSFER_BYTES }).size, MAX_TRANSFER_BYTES)
     assert.throws(
       /** @returns 超限文件的解析结果，预期抛错。 */
       () => parseTransferFileInfo({ id, name: 'file', size: MAX_TRANSFER_BYTES + 1 }), /文件声明/)

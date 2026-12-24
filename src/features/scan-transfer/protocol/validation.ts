@@ -1,5 +1,5 @@
 /** 文件、配对地址和消息边界校验；拒绝路径文件名、超限内容和非法消息。 */
-import { MAX_FILE_NAME_LENGTH, MAX_PROTOCOL_ERROR_LENGTH, MAX_TRANSFER_BYTES, TRANSFER_CHUNK_BYTES, TRANSFER_PEER_ID_PATTERN, TRANSFER_PROTOCOL_VERSION, TRANSFER_UUID_PATTERN, TransferMessageKind } from './constants.ts'
+import { MAX_FILE_NAME_LENGTH, MAX_PROTOCOL_ERROR_LENGTH, MAX_TRANSFER_BYTES, MAX_TRANSFER_SIZE_LABEL, TRANSFER_CHUNK_BYTES, TRANSFER_PEER_ID_PATTERN, TRANSFER_PROTOCOL_VERSION, TRANSFER_UUID_PATTERN, TransferMessageKind } from './constants.ts'
 import { TransferFileInfo, TransferInvite, type TransferMessage } from '../types/protocol.ts'
 
 /** @param value 外部输入。 @returns 经过校验的普通对象。 */
@@ -20,7 +20,7 @@ export function validateTransferFileName(value: unknown): string {
 export function parseTransferFileInfo(value: unknown): TransferFileInfo {
   const data = requireRecord(value)
   if (typeof data.id !== 'string' || !TRANSFER_UUID_PATTERN.test(data.id) || !Number.isSafeInteger(data.size)
-    || Number(data.size) < 0 || Number(data.size) > MAX_TRANSFER_BYTES) throw new Error('文件声明无效，单文件最大支持 100 MiB。')
+    || Number(data.size) < 0 || Number(data.size) > MAX_TRANSFER_BYTES) throw new Error(`文件声明无效，单文件最大支持 ${MAX_TRANSFER_SIZE_LABEL}。`)
   return new TransferFileInfo(data.id, validateTransferFileName(data.name), Number(data.size))
 }
 

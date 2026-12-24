@@ -5,6 +5,7 @@ import TransferProgress from './TransferProgress.vue'
 import { useScanTransfer } from './composables/useScanTransfer'
 import { TransferReceiverInput, type ScanTransferReceiverProps } from './types/state'
 import { TransferPhase } from './viewConstants'
+import { LARGE_TRANSFER_WARNING_BYTES } from './protocol/constants'
 
 const props = defineProps<ScanTransferReceiverProps>()
 const transfer = useScanTransfer(new TransferReceiverInput(props.peerId, props.token))
@@ -19,6 +20,7 @@ const state = transfer.state
       <IconGlyph name="document" :size="32" />
       <template v-if="state.info">
         <h3>{{ state.info.name }}</h3><p>{{ state.info.size.toLocaleString() }} 字节</p>
+        <p v-if="state.info.size > LARGE_TRANSFER_WARNING_BYTES" class="scan-transfer-warning">这个文件较大，接收时会占用较多浏览器内存。请确认设备有足够内存，保持页面在前台；内存不足时可能接收失败。</p>
         <TransferProgress v-if="state.phase === TransferPhase.Transferring || state.phase === TransferPhase.Completed" :label="state.phase === TransferPhase.Completed ? '接收完成' : '正在接收文件'" :bytes="state.transferredBytes" :total="state.info.size" :completed="state.phase === TransferPhase.Completed" />
         <div class="scan-transfer-actions">
           <button v-if="state.phase === TransferPhase.Connected" class="button primary" type="button" @click="transfer.startReceiving">接收文件</button>

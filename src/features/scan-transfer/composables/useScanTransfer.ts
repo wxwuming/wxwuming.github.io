@@ -1,7 +1,7 @@
 /** 实时直传页面控制：连接公共服务、管理单接收会话、保存结果并释放所有资源。 */
 import { onBeforeUnmount, onMounted, reactive } from 'vue'
 import QRCode from 'qrcode'
-import { MAX_TRANSFER_BYTES } from '../protocol/constants.ts'
+import { MAX_TRANSFER_BYTES, MAX_TRANSFER_SIZE_LABEL } from '../protocol/constants.ts'
 import { createTransferInviteUrl } from '../protocol/invite.ts'
 import { TransferReceiverSession } from '../protocol/receiver.ts'
 import { TransferSenderSession } from '../protocol/sender.ts'
@@ -65,7 +65,7 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
       || state.shareUrl) { state.error = '请先停止当前分享，再选择新文件。'; return }
     try {
       validateTransferFileName(file.name)
-      if (file.size > MAX_TRANSFER_BYTES) throw new Error('单文件最大支持 100 MiB，请选择更小的文件。')
+      if (file.size > MAX_TRANSFER_BYTES) throw new Error(`单文件最大支持 ${MAX_TRANSFER_SIZE_LABEL}，请选择更小的文件。`)
       release()
       state.file = file
       state.phase = TransferPhase.Idle

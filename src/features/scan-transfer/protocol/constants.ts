@@ -4,8 +4,14 @@
 export const BYTES_PER_KIB = 1024
 /** MiB 对应的字节数。 */
 export const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB
-/** 单文件上限，单位：字节（100 MiB），限制手机接收内存。 */
-export const MAX_TRANSFER_BYTES = 100 * BYTES_PER_MIB
+/** 单文件上限，单位：MiB；发送和接收共用此容量配置。 */
+export const MAX_TRANSFER_MIB = 500
+/** 单文件上限，单位：字节；实际可接收量还受接收浏览器内存影响。 */
+export const MAX_TRANSFER_BYTES = MAX_TRANSFER_MIB * BYTES_PER_MIB
+/** 页面与错误信息共用的文件容量上限说明。 */
+export const MAX_TRANSFER_SIZE_LABEL = `${MAX_TRANSFER_MIB} MiB`
+/** 提醒接收内存占用的文件大小阈值，单位：字节（100 MiB）。 */
+export const LARGE_TRANSFER_WARNING_BYTES = 100 * BYTES_PER_MIB
 /** 每个数据块的最大正文长度，单位：字节。 */
 export const TRANSFER_CHUNK_BYTES = 16 * BYTES_PER_KIB
 /** 每次等待接收确认前最多发送的数据块数，限制发送队列。 */

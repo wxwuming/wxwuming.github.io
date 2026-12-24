@@ -54,7 +54,8 @@ scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTo
 
 ## 协议与资源边界
 
-- 单文件最多 100 MiB；接收端需要在内存中组装文件。
+- 单文件最多 500 MiB，由 `protocol/constants.ts` 的 `MAX_TRANSFER_MIB` 统一配置；容量校验、页面说明与错误提示均派生自此配置。
+- 接收端仍需在内存中组装完整文件；超过 100 MiB 时双方页面提示内存占用。500 MiB 是程序上限，并非所有手机的稳定接收能力，低内存设备可能失败。
 - 每个正文块最多 16 KiB，每 16 块等待一次接收确认，使网络队列按窗口推进。
 - 接收端点击开始前只交换文件名称与大小，不传正文。
 - 每块校验文件标识、顺序和预期长度，总字节数一致后才提供保存链接。正文以 `application/octet-stream` 组装，不渲染为页面内容。

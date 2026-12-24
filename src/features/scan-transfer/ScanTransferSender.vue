@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import IconGlyph from '../../components/IconGlyph.vue'
-import { BYTES_PER_MIB, MAX_TRANSFER_BYTES } from './protocol/constants'
+import { BYTES_PER_MIB, LARGE_TRANSFER_WARNING_BYTES, MAX_TRANSFER_SIZE_LABEL } from './protocol/constants'
 import { TRANSFER_ACTIVE_PHASES, TRANSFER_SIZE_PRECISION, TransferPhase } from './viewConstants'
 import { useScanTransfer } from './composables/useScanTransfer'
 import ScanTransferResult from './ScanTransferResult.vue'
@@ -41,7 +41,7 @@ function handleDrop(event: DragEvent): void {
       <span class="privacy-chip">WebRTC 实时直传</span>
     </div>
 
-    <p class="scan-transfer-session-note">传输期间请保持双方页面打开，避免设备休眠。单文件最大 {{ MAX_TRANSFER_BYTES / BYTES_PER_MIB }} MiB。</p>
+    <p class="scan-transfer-session-note">传输期间请保持双方页面打开，避免设备休眠。单文件最大 {{ MAX_TRANSFER_SIZE_LABEL }}。</p>
     <p v-if="state.loopbackAddress && state.shareUrl" class="scan-transfer-warning">当前二维码指向本机开发地址，手机无法访问。请在部署后的 HTTPS 网站生成二维码。</p>
 
     <div class="scan-transfer-layout">
@@ -58,6 +58,7 @@ function handleDrop(event: DragEvent): void {
           <IconGlyph name="document" :size="20" />
           <div><strong>{{ state.file.name }}</strong><span>{{ state.file.size.toLocaleString() }} 字节<span v-if="state.file.size >= BYTES_PER_MIB"> · {{ sizeFormat.format(state.file.size / BYTES_PER_MIB) }} MiB</span></span></div>
         </div>
+        <p v-if="state.file && state.file.size > LARGE_TRANSFER_WARNING_BYTES" class="scan-transfer-warning">文件较大，接收方需要在浏览器内存中组装完整文件。手机内存不足时可能中断，建议使用内存充足的设备并保持页面在前台。</p>
 
         <TransferProgress v-if="state.phase === TransferPhase.Transferring && state.file" label="正在发送，等待对方确认" :bytes="state.transferredBytes" :total="state.file.size" :completed="false" />
         <p v-if="state.phase === TransferPhase.Connected" class="scan-transfer-status" role="status">手机已连接，等待对方点击“接收文件”。</p>

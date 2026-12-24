@@ -34,7 +34,8 @@ async function renderTransfer(view, path) {
 test('扫码即传：独立项目路由区分发送页与接收页',
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
-    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
+    // SSR 测试不需要浏览器依赖预扫描，关闭前不启动无关的后台优化任务。
+    const server = await createServer({ server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' })
     context.after(
       /** @returns 释放构建器监听与缓存的 Promise。 */
       () => server.close())
@@ -49,7 +50,8 @@ test('扫码即传：独立项目路由区分发送页与接收页',
 test('扫码即传：工具箱目录不再包含该工具，旧地址映射到独立项目',
   /** @param context 当前测试上下文。 @returns 验证完成的 Promise。 */
   async (context) => {
-    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
+    // SSR 测试不需要浏览器依赖预扫描，关闭前不启动无关的后台优化任务。
+    const server = await createServer({ server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' })
     context.after(
       /** @returns 释放构建器监听与缓存的 Promise。 */
       () => server.close())

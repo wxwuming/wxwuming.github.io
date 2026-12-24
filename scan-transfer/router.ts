@@ -11,13 +11,15 @@ const router = createRouter({
   routes: [
     { path: TransferRoutePath.Send, name: TransferRouteName.Send, component: ScanTransferTool },
     { path: TransferRoutePath.Receive, name: TransferRouteName.Receive, component: ScanTransferTool },
+    { path: TransferRoutePath.SendTo, name: TransferRouteName.SendTo, component: ScanTransferTool },
   ],
 })
 
 router.afterEach(
   /** 更新收发页面标题。 @param to 已进入的路由。 @returns 无返回值。 */
   (to) => {
-    const receiving = to.path === TransferRoutePath.Receive || to.query.receive !== undefined || to.query.key !== undefined
+    const receiving = to.path !== TransferRoutePath.SendTo
+      && (to.path === TransferRoutePath.Receive || to.query.receive !== undefined || to.query.key !== undefined)
     document.title = receiving ? receiverTitle : senderTitle
   })
 

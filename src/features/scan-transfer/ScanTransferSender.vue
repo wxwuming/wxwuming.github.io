@@ -3,18 +3,21 @@
 import { computed, ref } from 'vue'
 import IconGlyph from '../../components/IconGlyph.vue'
 import { BYTES_PER_MIB, LARGE_TRANSFER_WARNING_BYTES, MAX_TRANSFER_SIZE_LABEL } from './protocol/constants'
-import { TRANSFER_ACTIVE_PHASES, TRANSFER_SIZE_PRECISION, TransferPhase } from './viewConstants'
+import { TRANSFER_ACTIVE_PHASES, TRANSFER_DOCUMENT_ICON_SIZE_PX, TRANSFER_FILES_PER_SELECTION, TRANSFER_INLINE_ICON_SIZE_PX, TRANSFER_SIZE_PRECISION, TransferPhase, TransferRole } from './viewConstants'
 import { useScanTransfer } from './composables/useScanTransfer'
+import { TransferSessionInput } from './types/session'
+import type { ScanTransferPageProps } from './types/state'
 import ScanTransferResult from './ScanTransferResult.vue'
 import TransferProgress from './TransferProgress.vue'
 
-const transfer = useScanTransfer()
+const props = defineProps<ScanTransferPageProps>()
+const transfer = useScanTransfer(new TransferSessionInput(TransferRole.Sender, props.target))
 const state = transfer.state
 const isDragging = ref(false)
 const sizeFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: TRANSFER_SIZE_PRECISION })
 const canSelect = computed(
   /** @returns 当前是否可以更换文件。 */
-  () => !state.shareUrl && !TRANSFER_ACTIVE_PHASES.includes(state.phase))
+  () => !state.shareUrl && state.phase !== TransferPhase.Completed && !TRANSFER_ACTIVE_PHASES.includes(state.phase))
 
 /** @param event 系统文件选择器变更事件。 @returns 无返回值。 */
 function chooseFile(event: Event): void {
@@ -29,7 +32,7 @@ function handleDrop(event: DragEvent): void {
   if (!canSelect.value) return
   const files = event.dataTransfer?.files
   if (!files?.length) return
-  if (files.length !== 1) { state.error = '请一次选择一个文件，多个文件可以先压缩为 ZIP。'; return }
+  if (files.length !== TRANSFER_FILES_PER_SELECTION) { state.error = '请一次选择一个文件，多个文件可以先压缩为 ZIP。'; return }
   transfer.selectFile(files[0] ?? null)
 }
 </script>
@@ -37,7 +40,7 @@ function handleDrop(event: DragEvent): void {
 <template>
   <div class="tool-panel scan-transfer-tool">
     <div class="tool-title-row">
-      <div><h2>发送文件</h2><p>电脑和手机都能发送，对方扫码或打开链接即可接收。</p></div>
+      <div><h2>发送文件</h2><p>{{ props.target ? '已打开对方的发送邀请。选择文件，发送到等待接收的设备。' : '电脑和手机都能发送，对方扫码或打开链接即可接收。' }}</p></div>
       <span class="privacy-chip">WebRTC 实时直传</span>
     </div>
 
@@ -50,27 +53,31 @@ function handleDrop(event: DragEvent): void {
         <label class="scan-transfer-drop" :class="{ dragging: isDragging, disabled: !canSelect }"
           @dragover.prevent="isDragging = canSelect" @dragleave.prevent="isDragging = false" @drop.prevent="handleDrop">
           <input type="file" :disabled="!canSelect" aria-label="选择要传输的文件" @change="chooseFile" />
-          <IconGlyph name="document" :size="30" />
+          <IconGlyph name="document" :size="TRANSFER_DOCUMENT_ICON_SIZE_PX" />
           <strong>{{ state.file ? '文件已选择' : '点击选择文件，或拖入文件' }}</strong>
-          <span>{{ canSelect ? '支持文档、图片、视频、压缩包等文件' : '停止当前分享后，可以选择新文件' }}</span>
+          <span>{{ canSelect ? '支持文档、图片、视频、压缩包等文件' : (props.target ? '当前文件发送结束前，请保持页面打开' : '停止当前分享后，可以选择新文件') }}</span>
         </label>
         <div v-if="state.file" class="scan-transfer-file" aria-live="polite">
-          <IconGlyph name="document" :size="20" />
+          <IconGlyph name="document" :size="TRANSFER_INLINE_ICON_SIZE_PX" />
           <div><strong>{{ state.file.name }}</strong><span>{{ state.file.size.toLocaleString() }} 字节<span v-if="state.file.size >= BYTES_PER_MIB"> · {{ sizeFormat.format(state.file.size / BYTES_PER_MIB) }} MiB</span></span></div>
         </div>
         <p v-if="state.file && state.file.size > LARGE_TRANSFER_WARNING_BYTES" class="scan-transfer-warning">文件较大，接收方需要在浏览器内存中组装完整文件。手机内存不足时可能中断，建议使用内存充足的设备并保持页面在前台。</p>
 
-        <TransferProgress v-if="state.phase === TransferPhase.Transferring && state.file" label="正在发送，等待对方确认" :bytes="state.transferredBytes" :total="state.file.size" :completed="false" />
-        <p v-if="state.phase === TransferPhase.Connected" class="scan-transfer-status" role="status">接收端已连接，等待对方点击“接收文件”。</p>
+        <TransferProgress v-if="(state.phase === TransferPhase.Transferring || state.phase === TransferPhase.Completed) && state.file" :label="state.phase === TransferPhase.Completed ? '发送完成' : '正在发送，等待对方确认'" :bytes="state.transferredBytes" :total="state.file.size" :completed="state.phase === TransferPhase.Completed" />
         <div class="scan-transfer-actions">
-          <button v-if="canSelect || state.phase === TransferPhase.Connecting" class="button primary" type="button" :disabled="!state.file || state.phase === TransferPhase.Connecting" @click="transfer.createShare">
-            {{ state.phase === TransferPhase.Connecting ? '正在连接公共配对服务…' : '生成分享链接与二维码' }}
+          <button v-if="canSelect || state.phase === TransferPhase.Connecting" class="button primary" type="button" :disabled="!state.file || state.phase === TransferPhase.Connecting" @click="props.target ? transfer.connectTarget() : transfer.createShare()">
+            {{ state.phase === TransferPhase.Connecting ? '正在连接…' : (props.target ? '发送到对方设备' : '生成分享链接与二维码') }}
           </button>
-          <button v-if="!canSelect" class="button ghost" type="button" @click="transfer.stop">{{ state.phase === TransferPhase.Transferring ? '停止传输与分享' : '停止分享' }}</button>
+          <button v-if="!canSelect && state.phase !== TransferPhase.Completed" class="button ghost" type="button" @click="transfer.stop">{{ props.target ? '取消发送' : (state.phase === TransferPhase.Transferring ? '停止传输与分享' : '停止分享') }}</button>
         </div>
-        <p class="scan-transfer-help">接收方确认文件后才发送正文。关闭本页或停止分享后，原二维码失效；已经接收的文件仍可由对方保存。</p>
+        <p class="scan-transfer-help">{{ props.target ? '对方会先看到文件名称和大小，确认接收后才发送正文。请保持双方页面打开。' : '接收方确认文件后才发送正文。关闭本页或停止分享后，原二维码失效；已经接收的文件仍可由对方保存。' }}</p>
       </section>
-      <ScanTransferResult :transfer="transfer" />
+      <section v-if="props.target" class="scan-transfer-destination" aria-label="发送目标">
+        <IconGlyph name="document" :size="TRANSFER_DOCUMENT_ICON_SIZE_PX" />
+        <h3>{{ state.phase === TransferPhase.Completed ? '文件已送达' : '发送到邀请你的设备' }}</h3>
+        <p>{{ state.phase === TransferPhase.Completed ? '接收端现在可以保存文件。继续发送时，请让对方开始下一次接收，并重新扫描新的二维码。' : '选好文件后，点击“发送到对方设备”。对方确认接收后会显示传输进度。' }}</p>
+      </section>
+      <ScanTransferResult v-else :transfer="transfer" />
     </div>
     <p v-if="state.error" class="error-text" role="alert">{{ state.error }}</p>
     <p v-if="state.notice" class="scan-transfer-notice" role="status">{{ state.notice }}</p>

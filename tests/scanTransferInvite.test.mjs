@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createTransferInviteUrl, parseTransferInviteUrl } from '../src/features/scan-transfer/protocol/invite.ts'
-import { TransferInvite } from '../src/features/scan-transfer/types/protocol.ts'
+import { TransferInvite, TransferInviteLink } from '../src/features/scan-transfer/types/protocol.ts'
+import { TransferRole } from '../src/features/scan-transfer/viewConstants.ts'
 
 /** 当前项目的接收入口地址。 */
 const PAGE_URL = 'https://wxwuming.github.io/scan-transfer/#/receive'
@@ -12,8 +13,22 @@ test('快传链接：电脑和手机共用的接收链接能完整还原配对�
   () => {
     const invite = new TransferInvite('sending-device', crypto.randomUUID())
     const link = createTransferInviteUrl(PAGE_URL, invite)
-    assert.deepEqual(parseTransferInviteUrl(`  ${link}  `, PAGE_URL), invite)
-    assert.deepEqual(parseTransferInviteUrl(link, 'https://wxwuming.github.io/scan-transfer'), invite)
+    assert.deepEqual(parseTransferInviteUrl(`  ${link}  `, PAGE_URL), new TransferInviteLink(TransferRole.Receiver, invite))
+    assert.deepEqual(parseTransferInviteUrl(link, 'https://wxwuming.github.io/scan-transfer'), new TransferInviteLink(TransferRole.Receiver, invite))
+  })
+
+test('快传链接：接收端的二维码邀请打开方发送文件，配对信息仅位于哈希',
+  /** 验证反向扫码链接的角色与路径。 @returns 无返回值。 */
+  () => {
+    const invite = new TransferInvite('receiving-device', crypto.randomUUID())
+    const link = createTransferInviteUrl(`${PAGE_URL}?old=value`, invite, TransferRole.Sender)
+    const url = new URL(link)
+    assert.equal(url.search, '')
+    assert.match(url.hash, /^#\/send\?peer=receiving-device&key=/)
+    assert.deepEqual(parseTransferInviteUrl(link, PAGE_URL), new TransferInviteLink(TransferRole.Sender, invite))
+    assert.throws(
+      /** 验证发送邀请也拒绝重复目标。 @returns 解析结果。 */
+      () => parseTransferInviteUrl(`${link}&peer=other`, PAGE_URL))
   })
 
 test('快传链接：拒绝外站、错误项目、非网页协议和错误路由',
@@ -44,6 +59,8 @@ test('快传链接：拒绝缺失、重复和非法配对参数',
       `key=${token}`,
       `receive=sending-device&key=${token}&key=${token}`,
       `receive=sending-device&receive=another-device&key=${token}`,
+      `receive=sending-device&peer=another-device&key=${token}`,
+      `receive=sending-device&key=${token}?extra=invalid`,
       'receive=sending-device&key=invalid',
       `receive=../invalid&key=${token}`,
     ]) assert.throws(

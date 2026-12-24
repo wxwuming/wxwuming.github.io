@@ -7,7 +7,8 @@ import { TransferRoutePath } from '../src/features/scan-transfer/navigation/cons
 const route = useRoute()
 const receiving = computed(
   /** @returns 是否展示紧凑的通用接收布局。 */
-  () => route.path === TransferRoutePath.Receive || route.query.receive !== undefined || route.query.key !== undefined)
+  () => route.path !== TransferRoutePath.SendTo
+    && (route.path === TransferRoutePath.Receive || route.query.receive !== undefined || route.query.key !== undefined))
 </script>
 
 <template>

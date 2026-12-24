@@ -10,59 +10,12 @@ import { TransferReceiverSession } from '../src/features/scan-transfer/protocol/
 import { TransferSenderSession } from '../src/features/scan-transfer/protocol/sender.ts'
 import { PeerTransferConnection } from '../src/features/scan-transfer/transport/peerConnection.ts'
 import { matchesTransferInvite, parseTransferFileInfo, parseTransferInvite, parseTransferMessage } from '../src/features/scan-transfer/protocol/validation.ts'
-import { TransferConnection } from '../src/features/scan-transfer/types/transport.ts'
+import { createMemoryConnections, waitUntil } from './helpers/scanTransferHarness.mjs'
 
-/** 测试异步通道状态的最大事件循环轮数。 */
-const TEST_MAX_EVENT_TURNS = 100
 /** 等待完整测试的上限，单位：毫秒。 */
 const TEST_TIMEOUT_MS = 5000
 /** 超过一个确认窗口的测试文件大小，单位：字节。 */
 const TEST_FILE_BYTES = TRANSFER_CHUNK_BYTES * (TRANSFER_WINDOW_CHUNKS + 3) + 7
-
-/** 通过结构化克隆异步投递消息的可靠通道，不模拟协议内部行为。 */
-class MemoryConnection extends TransferConnection {
-  /** 接入时的元数据。 */
-  metadata = null
-  /** 另一个端点。 */
-  remote = null
-  /** 本端发送的消息记录。 */
-  sent = []
-  /** 是否暂扣 ACK，用于验证发送队列上限。 */
-  holdAcks = false
-  /** 消息消费者。 */
-  messages = new Set()
-  /** 错误消费者。 */
-  errors = new Set()
-  /** 关闭消费者。 */
-  closures = new Set()
-  /** 当前是否关闭。 */
-  closed = false
-  /** @param message 发往另一端的消息。 @returns 消息入队完成的 Promise。 */
-  async send(message) {
-    if (this.closed) throw new Error('通道已经关闭。')
-    this.sent.push(message)
-    if (this.holdAcks && message.type === TransferMessageKind.Ack) return
-    const copied = structuredClone(message)
-    queueMicrotask(
-      /** @returns 无返回值，以异步消息事件投递克隆后的数据。 */
-      () => { if (!this.remote.closed) for (const handler of this.remote.messages) handler(copied) })
-  }
-  /** @param handler 消息处理器。 @returns 无返回值。 */
-  onMessage(handler) { this.messages.add(handler) }
-  /** @param handler 错误处理器。 @returns 无返回值。 */
-  onError(handler) { this.errors.add(handler) }
-  /** @param handler 关闭处理器。 @returns 无返回值。 */
-  onClose(handler) { this.closures.add(handler) }
-  /** @returns 无返回值，本地关闭同时通知对端。 */
-  close() {
-    if (this.closed) return
-    this.closed = true
-    if (!this.remote.closed) {
-      this.remote.closed = true
-      for (const handler of this.remote.closures) handler()
-    }
-  }
-}
 
 /** PeerJS 1.5.5 binary 连接的等效实现：超长消息经内部分块重装后以 Uint8Array 解码。 */
 class PeerJsDataConnection extends EventEmitter {
@@ -118,15 +71,6 @@ function createPeerJsConnections() {
   return { sending: new PeerTransferConnection(sendingRaw), receiving: new PeerTransferConnection(receivingRaw) }
 }
 
-/** @returns 一对通过内存消息异步投递的连接。 */
-function createMemoryConnections() {
-  const sending = new MemoryConnection()
-  const receiving = new MemoryConnection()
-  sending.remote = receiving
-  receiving.remote = sending
-  return { sending, receiving }
-}
-
 /** @param context 当前测试上下文。 @param bytes 文件字节数。 @param createConnections 连接创建函数。 @returns 两个真实协议会话和完成结果。 */
 async function createFixture(context, bytes = TEST_FILE_BYTES, createConnections = createMemoryConnections) {
   const { sending, receiving } = createConnections()
@@ -173,15 +117,6 @@ async function createFixture(context, bytes = TEST_FILE_BYTES, createConnections
   await sender.announce()
   const info = await announced.promise
   return { sending, receiving, sender, receiver, content, info, sent: sent.promise, received: received.promise, progress }
-}
-
-/** @param predicate 等待的外部可观察条件。 @returns 条件成立时结束的 Promise。 */
-async function waitUntil(predicate) {
-  for (let turn = 0; turn < TEST_MAX_EVENT_TURNS; turn += 1) {
-    if (predicate()) return
-    await nextTurn()
-  }
-  assert.ok(predicate(), '异步通道未达到预期状态')
 }
 
 test('实时直传：接收者确认前没有正文，跨窗口传输的中文文件逐字节一致', { timeout: TEST_TIMEOUT_MS },

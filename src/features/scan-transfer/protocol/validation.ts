@@ -24,10 +24,10 @@ export function parseTransferFileInfo(value: unknown): TransferFileInfo {
   return new TransferFileInfo(data.id, validateTransferFileName(data.name), Number(data.size))
 }
 
-/** @param peerId 接收链接中的发送端标识。 @param token 随机配对凭证。 @returns 经过校验的接收地址。 */
+/** 校验任一方向的设备配对信息。 @param peerId 配对链接中的设备标识。 @param token 随机配对凭证。 @returns 经过校验的配对地址。 */
 export function parseTransferInvite(peerId: unknown, token: unknown): TransferInvite {
   if (typeof peerId !== 'string' || !TRANSFER_PEER_ID_PATTERN.test(peerId)
-    || typeof token !== 'string' || !TRANSFER_UUID_PATTERN.test(token)) throw new Error('接收链接不完整或无效，请重新扫描发送端二维码。')
+    || typeof token !== 'string' || !TRANSFER_UUID_PATTERN.test(token)) throw new Error('配对链接不完整或无效，请重新扫描对方二维码或复制完整链接。')
   return new TransferInvite(peerId, token)
 }
 

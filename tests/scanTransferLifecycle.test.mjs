@@ -2,15 +2,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
-import { createSSRApp } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import { useScanTransfer } from '../src/features/scan-transfer/composables/useScanTransfer.ts'
 import { TransferMessageKind } from '../src/features/scan-transfer/protocol/constants.ts'
 import { PublicTransferPeer } from '../src/features/scan-transfer/transport/publicPeer.ts'
 import { TransferFileInfo, TransferInvite } from '../src/features/scan-transfer/types/protocol.ts'
-import { TransferReceiverInput } from '../src/features/scan-transfer/types/state.ts'
+import { TransferPeerInput, TransferSessionInput } from '../src/features/scan-transfer/types/session.ts'
 import { TransferConnection } from '../src/features/scan-transfer/types/transport.ts'
-import { TransferPhase } from '../src/features/scan-transfer/viewConstants.ts'
+import { TransferPhase, TransferRole } from '../src/features/scan-transfer/viewConstants.ts'
+import { createTransferPage } from './helpers/scanTransferHarness.mjs'
 
 /** 单个异步回归允许等待的最长时间，单位：毫秒。 */
 const TEST_TIMEOUT_MS = 3000
@@ -52,26 +50,12 @@ async function createReceiverFixture(context) {
   context.mock.method(PublicTransferPeer.prototype, 'dial',
     /** @returns 已打开的受控通道。 */
     async function dial() { return connection })
-  let transfer
-  const app = createSSRApp({
-    /** @returns 空渲染函数；使用真实 Vue setup 注册生命周期，不运行浏览器网络。 */
-    setup() {
-      transfer = useScanTransfer(new TransferReceiverInput('sender-test', crypto.randomUUID()))
-      return renderEmpty
-    },
-  })
-  await renderToString(app)
-  await transfer.connectReceiver()
-  context.after(
-    /** @returns 无返回值，显式停止会话并释放本地结果。 */
-    () => transfer.stop())
+  const transfer = await createTransferPage(context, new TransferSessionInput(TransferRole.Receiver, new TransferPeerInput('sender-test', crypto.randomUUID())))
+  await transfer.connectTarget()
   const info = new TransferFileInfo(crypto.randomUUID(), '保留结果.txt', 3)
   connection.deliver({ type: TransferMessageKind.File, id: info.id, file: info })
   return { transfer, connection, gateway, info }
 }
-
-/** @returns SSR 的空占位内容。 */
-function renderEmpty() { return null }
 
 /** 尚未 open 时 close 不发事件，准确模拟 PeerJS 1.5.5 的行为。 */
 class PendingDataConnection extends EventEmitter {

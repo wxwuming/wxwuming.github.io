@@ -1,14 +1,25 @@
 /** 实时直传协议的数据结构，只描述会话地址、文件和有序消息。 */
 import type { TransferMessageKind } from '../protocol/constants.ts'
+import type { TransferRole } from '../viewConstants.ts'
 
-/** 一个短期在线发送会话的接收地址信息。 */
+/** 一个短期在线收发会话的配对地址信息。 */
 export class TransferInvite {
-  /** 公共信令分配给发送端的连接标识。 */
+  /** 公共信令分配给邀请设备的连接标识。 */
   readonly peerId: string
   /** 链接持有者使用的随机配对凭证。 */
   readonly token: string
-  /** @param peerId 发送端连接标识。 @param token 随机配对凭证。 @returns 配对地址实例。 */
+  /** 创建配对地址。 @param peerId 邀请设备连接标识。 @param token 随机配对凭证。 @returns 配对地址实例。 */
   constructor(peerId: string, token: string) { this.peerId = peerId; this.token = token }
+}
+
+/** 链接要求打开它的设备承担的文件角色及目标配对信息。 */
+export class TransferInviteLink {
+  /** 链接打开方的文件收发角色。 */
+  readonly role: TransferRole
+  /** 链接打开方需要连接的设备信息。 */
+  readonly invite: TransferInvite
+  /** 创建已解析的配对链接。 @param role 链接打开方角色。 @param invite 配对地址。 @returns 配对链接实例。 */
+  constructor(role: TransferRole, invite: TransferInvite) { this.role = role; this.invite = invite }
 }
 
 /** 接收方确认前看到的文件描述，不含正文。 */

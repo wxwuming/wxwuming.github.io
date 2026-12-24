@@ -1,7 +1,7 @@
 <!-- 实时直传二维码区：分享在线接收地址、保存二维码和明确会话有效范围。 -->
 <script setup lang="ts">
 import IconGlyph from '../../components/IconGlyph.vue'
-import { TransferPhase } from './viewConstants'
+import { TRANSFER_EMPTY_QR_ICON_SIZE_PX, TRANSFER_QR_SIZE_PX, TransferPhase, TransferRole } from './viewConstants'
 import type { ScanTransferResultProps } from './types/state'
 
 defineProps<ScanTransferResultProps>()
@@ -13,23 +13,23 @@ function selectLink(event: FocusEvent): void {
 </script>
 
 <template>
-  <section class="transfer-result" aria-label="接收链接与二维码">
+  <section class="transfer-result" aria-label="配对链接与二维码">
     <template v-if="transfer.state.shareUrl">
-      <h3>扫码或打开链接接收</h3>
-      <p class="transfer-result-description">手机可扫码，电脑可打开下方链接。确认文件后开始传输，持有链接的人可以连接接收。</p>
-      <img v-if="transfer.state.qrDataUrl" class="transfer-qr" :src="transfer.state.qrDataUrl" alt="扫码连接发送端的接收二维码" width="320" height="320" />
-      <div v-else class="transfer-qr-placeholder"><p>接收链接已就绪，正在准备二维码。</p><button class="button ghost" type="button" @click="transfer.generateQrCode">重新生成二维码</button></div>
+      <h3>{{ transfer.state.role === TransferRole.Receiver ? '扫码或打开链接发送' : '扫码或打开链接接收' }}</h3>
+      <p class="transfer-result-description">{{ transfer.state.role === TransferRole.Receiver ? '手机扫码后选择文件，发送到当前设备。电脑也可以打开下方链接发送，当前设备确认后才传输正文。' : '手机可扫码，电脑可打开下方链接。确认文件后开始传输，持有链接的人可以连接接收。' }}</p>
+      <img v-if="transfer.state.qrDataUrl" class="transfer-qr" :src="transfer.state.qrDataUrl" :alt="transfer.state.role === TransferRole.Receiver ? '扫码向当前设备发送文件' : '扫码连接发送端的接收二维码'" :width="TRANSFER_QR_SIZE_PX" :height="TRANSFER_QR_SIZE_PX" />
+      <div v-else class="transfer-qr-placeholder"><p>配对链接已就绪，正在准备二维码。</p><button class="button ghost" type="button" @click="transfer.generateQrCode">重新生成二维码</button></div>
       <p class="transfer-session-label">当前页面在线时有效</p>
-      <label class="transfer-link-label" for="scan-transfer-link">接收链接</label>
+      <label class="transfer-link-label" for="scan-transfer-link">{{ transfer.state.role === TransferRole.Receiver ? '发送链接' : '接收链接' }}</label>
       <input id="scan-transfer-link" class="text-input transfer-link" :value="transfer.state.shareUrl" readonly spellcheck="false" @focus="selectLink" />
       <div class="transfer-result-actions">
         <button class="button primary" type="button" @click="transfer.copyLink">复制链接</button>
-        <a v-if="transfer.state.qrDataUrl" class="button ghost" :href="transfer.state.qrDataUrl" download="扫码即传.png">保存二维码</a>
-        <a class="transfer-text-button" :href="transfer.state.shareUrl" target="_blank" rel="noreferrer">打开接收页</a>
+        <a v-if="transfer.state.qrDataUrl" class="button ghost" :href="transfer.state.qrDataUrl" :download="transfer.state.role === TransferRole.Receiver ? '扫码发送到本机.png' : '扫码即传.png'">保存二维码</a>
+        <a class="transfer-text-button" :href="transfer.state.shareUrl" target="_blank" rel="noreferrer">{{ transfer.state.role === TransferRole.Receiver ? '打开发送页' : '打开接收页' }}</a>
       </div>
     </template>
     <div v-else class="transfer-result-empty">
-      <IconGlyph name="qr" :size="38" />
+      <IconGlyph name="qr" :size="TRANSFER_EMPTY_QR_ICON_SIZE_PX" />
       <h3>{{ transfer.state.phase === TransferPhase.Connecting ? '正在准备接收链接…' : '分享链接与二维码会出现在这里' }}</h3>
       <p>选好文件并生成分享，让对方扫码或打开链接接收。</p>
     </div>

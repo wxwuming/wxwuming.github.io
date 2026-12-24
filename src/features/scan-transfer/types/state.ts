@@ -1,16 +1,7 @@
 /** 实时直传页面的稳定运行状态、组件输入及操作上下文。 */
 import { TransferPhase, type TransferRole } from '../viewConstants.ts'
 import type { TransferFileInfo } from './protocol.ts'
-
-/** 接收页面从哈希路由读取的未知输入。 */
-export class TransferReceiverInput {
-  /** 待校验的发送端标识。 */
-  readonly peerId: unknown
-  /** 待校验的配对凭证。 */
-  readonly token: unknown
-  /** @param peerId 路由中的发送端标识。 @param token 路由中的配对凭证。 @returns 接收输入实例。 */
-  constructor(peerId: unknown, token: unknown) { this.peerId = peerId; this.token = token }
-}
+import type { TransferPeerInput } from './session.ts'
 
 /** 不写入持久化存储的页面状态。 */
 export class ScanTransferState {
@@ -24,9 +15,9 @@ export class ScanTransferState {
   info: TransferFileInfo | null = null
   /** 经接收方确认或实际收到的正文长度，单位：字节。 */
   transferredBytes = 0
-  /** 发送端接收链接，生命周期不超过当前页面会话。 */
+  /** 邀请另一台设备发送或接收的链接，生命周期不超过当前页面会话。 */
   shareUrl = ''
-  /** 接收链接的二维码 PNG。 */
+  /** 当前配对链接的二维码 PNG。 */
   qrDataUrl = ''
   /** 接收完成后用于保存文件的本地 Blob URL。 */
   downloadUrl = ''
@@ -48,32 +39,30 @@ export type ScanTransferContext = {
   readonly state: ScanTransferState
   /** @param file 选择的本地文件。 @returns 无返回值。 */
   selectFile(file: File | null): void
-  /** @returns 生成在线接收链接与二维码的 Promise。 */
+  /** @returns 生成与当前角色配套的在线邀请链接与二维码的 Promise。 */
   createShare(): Promise<void>
-  /** @returns 连接扫码地址对应发送端的 Promise。 */
-  connectReceiver(): Promise<void>
+  /** 按本地收发角色连接配对设备。 @returns 建立连接并挂载文件协议的 Promise。 */
+  connectTarget(): Promise<void>
   /** @returns 无返回值，请求开始接收。 */
   startReceiving(): void
   /** @returns 无返回值，停止当前会话。 */
   stop(): void
-  /** @returns 复制接收链接完成的 Promise。 */
+  /** @returns 复制当前配对链接完成的 Promise。 */
   copyLink(): Promise<void>
   /** @returns 为当前链接准备二维码的 Promise。 */
   generateQrCode(): Promise<void>
 }
 
-/** 下载二维码组件的稳定输入。 */
+/** 配对链接与二维码组件的稳定输入。 */
 export type ScanTransferResultProps = {
-  /** 当前发送页面的状态和操作。 */
+  /** 当前发送或等待接收页面的状态和操作。 */
   readonly transfer: ScanTransferContext
 }
 
-/** 接收页面的路由输入。 */
-export type ScanTransferReceiverProps = {
-  /** 未经校验的连接标识。 */
-  readonly peerId: unknown
-  /** 未经校验的配对凭证。 */
-  readonly token: unknown
+/** 文件发送页与接收页共用的配对输入。 */
+export type ScanTransferPageProps = {
+  /** 未校验的目标设备；未提供时由当前页面创建邀请并等待另一端连接。 */
+  readonly target?: TransferPeerInput
 }
 
 /** 发送和接收共用的字节进度展示输入。 */

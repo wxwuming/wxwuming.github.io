@@ -3,33 +3,29 @@ import { onBeforeUnmount, onMounted, reactive } from 'vue'
 import QRCode from 'qrcode'
 import { MAX_TRANSFER_BYTES, MAX_TRANSFER_SIZE_LABEL } from '../protocol/constants.ts'
 import { createTransferInviteUrl } from '../protocol/invite.ts'
-import { TransferReceiverSession } from '../protocol/receiver.ts'
-import { TransferSenderSession } from '../protocol/sender.ts'
+import { TransferFileSessions } from '../session/TransferFileSessions.ts'
 import { matchesTransferInvite, parseTransferInvite, validateTransferFileName } from '../protocol/validation.ts'
 import { PublicTransferPeer } from '../transport/publicPeer.ts'
 import { TransferInvite } from '../types/protocol.ts'
-import { ScanTransferState, type ScanTransferContext, type TransferReceiverInput } from '../types/state.ts'
+import { ScanTransferState, type ScanTransferContext } from '../types/state.ts'
+import { TransferSessionInput } from '../types/session.ts'
 import type { TransferConnection } from '../types/transport.ts'
 import { TRANSFER_ACTIVE_PHASES, TRANSFER_LOOPBACK_HOSTS, TRANSFER_QR_MARGIN, TRANSFER_QR_SIZE_PX, TransferPhase, TransferRole } from '../viewConstants.ts'
 
-/** @param input 接收角色的路由输入；未提供时作为发送端。 @returns 生命周期受控的直传页面上下文。 */
-export function useScanTransfer(input?: TransferReceiverInput): ScanTransferContext {
-  const state = reactive(new ScanTransferState(input ? TransferRole.Receiver : TransferRole.Sender))
+/** 管理任一收发角色的配对生命周期。 @param input 文件角色与可选连接目标；默认等待对方连接的发送端。 @returns 生命周期受控的直传页面上下文。 */
+export function useScanTransfer(input: TransferSessionInput = new TransferSessionInput(TransferRole.Sender)): ScanTransferContext {
+  const state = reactive(new ScanTransferState(input.role))
   let peer: PublicTransferPeer | null = null
-  let sender: TransferSenderSession | null = null
-  let receiver: TransferReceiverSession | null = null
   let invite: TransferInvite | null = null
   let generation = 0
   let disposed = false
+  const sessions = new TransferFileSessions(state, fail)
 
   /** @returns 无返回值，使旧异步任务失效并释放当前连接和下载引用。 */
   function release(): void {
     generation += 1
-    sender?.dispose()
-    receiver?.dispose()
+    sessions.dispose()
     peer?.close()
-    sender = null
-    receiver = null
     peer = null
     invite = null
     if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl)
@@ -37,6 +33,7 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     state.shareUrl = ''
     state.qrDataUrl = ''
     state.signalingOnline = false
+    state.loopbackAddress = false
     state.info = null
     state.transferredBytes = 0
   }
@@ -55,12 +52,15 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     release()
     state.phase = TransferPhase.Closed
     state.error = ''
-    state.notice = state.role === TransferRole.Sender ? '分享已停止，原二维码和接收链接已失效。' : '已停止接收，可以重新连接。'
+    state.notice = state.role === TransferRole.Sender
+      ? (input.target ? '已取消发送，可以重新配对。' : '分享已停止，原二维码和接收链接已失效。')
+      : (input.target ? '已停止接收，可以重新连接。' : '已取消等待，原发送二维码和链接已失效。')
   }
 
   /** @param file 本地选择的文件，取消选择时为 null。 @returns 无返回值。 */
   function selectFile(file: File | null): void {
     if (!file) return
+    if (state.role !== TransferRole.Sender) { state.error = '当前页面用于接收文件，请从发送入口选择文件。'; return }
     if (TRANSFER_ACTIVE_PHASES.includes(state.phase)
       || state.shareUrl) { state.error = '请先停止当前分享，再选择新文件。'; return }
     try {
@@ -76,35 +76,12 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
 
   /** @param channel 新入站设备通道。 @returns 无返回值，只有当前随机凭证才可读取文件声明。 */
   function acceptConnection(channel: TransferConnection): void {
-    if (disposed || state.role !== TransferRole.Sender || !state.file || !invite || sender
+    if (disposed || input.target || !invite || sessions.busy || !state.signalingOnline
+      || !state.shareUrl || state.phase !== TransferPhase.Waiting
       || !matchesTransferInvite(channel.metadata, invite.token)) { channel.close(); return }
-    const current = generation
-    state.phase = TransferPhase.Connected
-    state.transferredBytes = 0
-    state.error = ''
-    state.notice = '接收端已连接，等待对方确认文件。'
-    /** @param error 可选的失败原因。 @returns 无返回值，保留仍然有效的分享以便重试。 */
-    const finish = (error?: Error): void => {
-      if (disposed || current !== generation) return
-      sender?.dispose()
-      sender = null
-      state.phase = state.signalingOnline ? TransferPhase.Waiting : TransferPhase.Closed
-      if (error) state.error = error.message
-    }
-    sender = new TransferSenderSession(channel, state.file, {
-      /** @returns 无返回值。 */
-      onStart() { if (current === generation) { state.phase = TransferPhase.Transferring; state.notice = '' } },
-      /** @param bytes 接收者确认的字节数。 @returns 无返回值。 */
-      onProgress(bytes) { if (current === generation) state.transferredBytes = bytes },
-      /** @returns 无返回值。 */
-      onComplete() { finish(); state.notice = '对方已完整接收文件。保持分享可供下一台设备连接。' },
-      /** @returns 无返回值。 */
-      onCancel() { finish(); state.notice = '对方已取消接收，可以重新连接。' },
-      /** @param cause 当前设备传输失败。 @returns 无返回值。 */
-      onError(cause) { finish(cause) },
-    })
-    state.info = sender.info
-    void sender.announce()
+    if (state.role === TransferRole.Receiver) sessions.receive(channel)
+    else if (state.file) sessions.send(channel, state.file, true)
+    else channel.close()
   }
 
   /** @param cause 信令失败的公开说明。 @param canContinue 是否可以让已有数据通道继续判断结果。 @returns 无返回值，已接收完整的本地文件始终保留。 */
@@ -112,8 +89,8 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     state.signalingOnline = false
     state.shareUrl = ''
     state.qrDataUrl = ''
-    if (state.phase === TransferPhase.Completed && state.downloadUrl) {
-      state.notice = '文件已完整接收，配对连接已结束。仍可点击“保存文件”。'
+    if (state.phase === TransferPhase.Completed) {
+      state.notice = state.downloadUrl ? '文件已完整接收，配对连接已结束。仍可点击“保存文件”。' : '对方已完整接收文件，配对连接已结束。'
     } else if (canContinue && (state.phase === TransferPhase.Transferring || state.phase === TransferPhase.Connected)) {
       state.notice = '公共配对服务已断开，已建立的设备连接将继续传输。请保持双方页面打开。'
     } else fail(cause)
@@ -135,19 +112,20 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     })
   }
 
-  /** @returns 当前接收链接二维码准备完成的 Promise。 */
+  /** 生成当前配对链接对应的二维码。 @returns 二维码准备完成的 Promise。 */
   async function generateQrCode(): Promise<void> {
     const url = state.shareUrl
     if (!url) return
     try {
       const result = await QRCode.toDataURL(url, { width: TRANSFER_QR_SIZE_PX, margin: TRANSFER_QR_MARGIN, errorCorrectionLevel: 'M' })
       if (!disposed && state.shareUrl === url) state.qrDataUrl = result
-    } catch { if (!disposed && state.shareUrl === url) state.error = '二维码生成失败，可复制接收链接或重新生成二维码。' }
+    } catch { if (!disposed && state.shareUrl === url) state.error = '二维码生成失败，可复制配对链接或重新生成二维码。' }
   }
 
-  /** @returns 公共身份、接收链接和二维码准备完成的 Promise。 */
+  /** 为任一文件角色创建在线邀请。 @returns 公共身份、配对链接和二维码准备完成的 Promise。 */
   async function createShare(): Promise<void> {
-    if (!state.file || state.phase === TransferPhase.Connecting) return
+    if (input.target || TRANSFER_ACTIVE_PHASES.includes(state.phase)) return
+    if (state.role === TransferRole.Sender && !state.file) { state.error = '请先选择要发送的文件。'; return }
     release()
     const current = generation
     state.phase = TransferPhase.Connecting
@@ -160,7 +138,8 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
       if (disposed || current !== generation) return
       state.signalingOnline = true
       invite = parseTransferInvite(id, crypto.randomUUID())
-      state.shareUrl = createTransferInviteUrl(window.location.href, invite)
+      const invitedRole = state.role === TransferRole.Sender ? TransferRole.Receiver : TransferRole.Sender
+      state.shareUrl = createTransferInviteUrl(window.location.href, invite, invitedRole)
       state.loopbackAddress = TRANSFER_LOOPBACK_HOSTS.some(
         /** @param host 回环主机名。 @returns 是否为当前页面主机。 */
         (host) => host === window.location.hostname)
@@ -169,16 +148,17 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
     } catch (cause) { if (current === generation) fail(cause) }
   }
 
-  /** @returns 连接发送端并接收文件声明的 Promise。 */
-  async function connectReceiver(): Promise<void> {
-    if (!input || state.phase === TransferPhase.Connecting || state.phase === TransferPhase.Transferring) return
+  /** 连接邀请中的设备，并按本地文件角色挂载协议。 @returns 建立连接及挂载协议完成的 Promise。 */
+  async function connectTarget(): Promise<void> {
+    if (!input.target || TRANSFER_ACTIVE_PHASES.includes(state.phase)) return
+    if (state.role === TransferRole.Sender && !state.file) { state.error = '请先选择要发送的文件。'; return }
     release()
     const current = generation
     state.phase = TransferPhase.Connecting
     state.error = ''
     state.notice = ''
     try {
-      const address = parseTransferInvite(input.peerId, input.token)
+      const address = parseTransferInvite(input.target.peerId, input.target.token)
       const instance = createPeer(current)
       peer = instance
       await instance.open()
@@ -186,44 +166,21 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
       state.signalingOnline = true
       const channel = await instance.dial(address)
       if (disposed || current !== generation) { channel.close(); return }
-      receiver = new TransferReceiverSession(channel, {
-        /** @param info 经过校验的文件信息。 @returns 无返回值。 */
-        onFile(info) { if (current === generation) { state.info = info; state.phase = TransferPhase.Connected } },
-        /** @param bytes 实际收到的字节数。 @returns 无返回值。 */
-        onProgress(bytes) { if (current === generation) state.transferredBytes = bytes },
-        /** @param blob 完整文件。 @returns 无返回值。 */
-        onComplete(blob) {
-          if (disposed || current !== generation) return
-          state.downloadUrl = URL.createObjectURL(blob)
-          state.phase = TransferPhase.Completed
-          state.notice = '文件已完整接收，请点击保存文件。'
-        },
-        /** @param cause 接收或最终确认错误。 @returns 无返回值。 */
-        onError(cause) {
-          if (disposed || current !== generation) return
-          if (state.downloadUrl) state.notice = '文件已完整接收，可以保存；发送端可能未收到最终确认。'
-          else fail(cause)
-        },
-      })
+      if (state.role === TransferRole.Receiver) sessions.receive(channel)
+      else if (state.file) sessions.send(channel, state.file, false)
+      else { channel.close(); throw new Error('待发送文件已失效，请重新选择。') }
     } catch (cause) { if (current === generation) fail(cause) }
   }
 
-  /** @returns 无返回值，在用户确认文件后开始接收。 */
-  function startReceiving(): void {
-    if (!receiver || state.phase !== TransferPhase.Connected) return
-    state.phase = TransferPhase.Transferring
-    state.notice = ''
-    receiver.start()
-  }
-
-  /** @returns 复制接收链接完成的 Promise。 */
+  /** 复制当前页面的配对链接。 @returns 复制完成的 Promise。 */
   async function copyLink(): Promise<void> {
-    if (!state.shareUrl) return
+    const url = state.shareUrl
+    if (!url) return
     try {
-      if (!navigator.clipboard) throw new Error('当前浏览器不能自动复制，请手动选择下方接收链接。')
-      await navigator.clipboard.writeText(state.shareUrl)
-      if (!disposed) state.notice = '接收链接已复制。'
-    } catch (cause) { if (!disposed) state.error = cause instanceof Error ? cause.message : '复制失败，请手动选择接收链接。' }
+      if (!navigator.clipboard) throw new Error('当前浏览器不能自动复制，请手动选择下方配对链接。')
+      await navigator.clipboard.writeText(url)
+      if (!disposed && state.shareUrl === url) state.notice = '配对链接已复制。'
+    } catch (cause) { if (!disposed && state.shareUrl === url) state.error = cause instanceof Error ? cause.message : '复制失败，请手动选择配对链接。' }
   }
 
   /** @param event 用户关闭正在传输的页面时的事件。 @returns 无返回值，请浏览器提示传输将中断。 */
@@ -232,10 +189,18 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
   }
 
   onMounted(
-    /** @returns 无返回值，接收链接自动配对但不自动接收正文。 */
-    () => { window.addEventListener('beforeunload', beforeUnload); if (input) void connectReceiver() })
+    /** 注册关闭提示并校验目标；接收角色自动连接，发送角色等待选择文件。 @returns 无返回值。 */
+    () => {
+      window.addEventListener('beforeunload', beforeUnload)
+      if (!input.target) return
+      if (state.role === TransferRole.Receiver) void connectTarget()
+      else {
+        try { parseTransferInvite(input.target.peerId, input.target.token) }
+        catch (cause) { fail(cause) }
+      }
+    })
   onBeforeUnmount(
     /** @returns 无返回值，清理网络、监听器与对象 URL。 */
     () => { disposed = true; release(); window.removeEventListener('beforeunload', beforeUnload) })
-  return { state, selectFile, createShare, connectReceiver, startReceiving, stop, copyLink, generateQrCode }
+  return { state, selectFile, createShare, connectTarget, startReceiving: sessions.startReceiving.bind(sessions), stop, copyLink, generateQrCode }
 }

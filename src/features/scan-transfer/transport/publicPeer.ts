@@ -67,7 +67,7 @@ export class PublicTransferPeer {
           (cause) => {
             if (this.closed) return
             const message = cause.type === 'peer-unavailable'
-              ? '发送端已经离线或二维码已失效，请重新获取二维码。'
+              ? '对端已经离线或配对已失效，请重新获取二维码或链接。'
               : '公共配对服务或设备连接失败，请检查网络后重试。'
             const error = new Error(message)
             if (this.rejectOpening) { clearTimeout(this.openTimer); this.rejectOpening(error); this.rejectOpening = null }
@@ -77,7 +77,7 @@ export class PublicTransferPeer {
       })
   }
 
-  /** @param invite 从扫码地址读取的发送端信息。 @returns 点对点连接建立后的内部通道。 */
+  /** 主动连接任一文件角色的邀请设备。 @param invite 从配对地址读取的设备信息。 @returns 点对点连接建立后的内部通道。 */
   dial(invite: TransferInvite): Promise<TransferConnection> {
     if (!this.peer || this.closed) return Promise.reject(new Error('配对服务尚未连接。'))
     return this.waitForConnection(this.peer.connect(invite.peerId, {

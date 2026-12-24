@@ -24,6 +24,7 @@ const activeTool = ref<ToolId>(initialTool)
 const workspaceRef = ref<HTMLElement | null>(null)
 const workspaceMinHeight = ref(0)
 const favoriteIds = ref<ToolId[]>(readFavoriteToolIds())
+const sidebarExpanded = ref(false)
 
 recordRecentTool(initialTool)
 
@@ -87,6 +88,7 @@ async function setActiveTool(toolId: ToolId): Promise<void> {
 
 /** @param toolId 用户选择的工具标识。 @returns 工作区及路由更新完成的 Promise。 */
 async function selectTool(toolId: ToolId): Promise<void> {
+  sidebarExpanded.value = false
   await setActiveTool(toolId)
   if (route.query.tool !== toolId) {
     const query: LocationQueryRaw = { ...route.query, tool: toolId }
@@ -115,7 +117,6 @@ onBeforeUnmount(
   <section class="toolbox-page page-width">
     <header class="toolbox-intro">
       <div>
-        <p class="eyebrow">工具箱 / {{ allTools.length }} 项工具</p>
         <h1>网页工具箱</h1>
       </div>
       <p>选择一个工具，在同一工作区完成转换、编码、校验与文本处理。每个工具都有独立链接，可以直接打开、分享或收藏。</p>
@@ -129,12 +130,16 @@ onBeforeUnmount(
     </div>
 
     <div class="tools-layout">
-      <aside class="tool-sidebar" aria-label="工具导航">
+      <aside class="tool-sidebar" :class="{ 'is-expanded': sidebarExpanded }" aria-label="工具导航">
         <div class="sidebar-heading">
           <span>全部工具</span>
           <code>{{ String(allTools.length).padStart(TOOL_COUNT_DIGITS, '0') }}</code>
+          <button class="sidebar-toggle" type="button" :aria-expanded="sidebarExpanded" aria-controls="tool-menu" @click="sidebarExpanded = !sidebarExpanded">
+            <span><IconGlyph :name="activeToolMeta?.icon || 'document'" :size="17" /><strong>{{ activeToolMeta?.label }}</strong><small>切换工具</small></span>
+            <IconGlyph name="arrow" :size="17" />
+          </button>
         </div>
-        <div class="tool-menu">
+        <div id="tool-menu" class="tool-menu">
           <div v-for="group in toolGroups" :key="group.label" class="tool-menu-group">
             <div class="tool-menu-group-title">
               <span>{{ group.label }}</span>

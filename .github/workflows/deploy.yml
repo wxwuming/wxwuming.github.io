@@ -35,6 +35,8 @@ jobs:
       - name: Assemble site
         run: |
           cp -r portal/. dist/
+          mkdir -p dist/shared/styles
+          cp shared/styles/*.css dist/shared/styles/
           test -f dist/index.html
           test -f dist/tools/index.html
           test -f dist/scan-transfer/index.html

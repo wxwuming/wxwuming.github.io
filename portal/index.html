@@ -1,3 +1,4 @@
+<!-- 站点根门户：展示独立项目入口，保留旧版工具书签跳转。 -->
 <!doctype html>
 <html lang="zh-CN">
   <head>
@@ -7,7 +8,7 @@
     <meta property="og:title" content="Wuming · 项目主页" />
     <meta property="og:description" content="Wuming 的个人项目主页，汇总在线工具箱等浏览器端小项目。" />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#18201f" />
+    <meta name="theme-color" content="#182d26" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Wuming · 项目主页</title>
     <script>
@@ -20,6 +21,7 @@
   </head>
   <body>
     <div class="portal-shell">
+      <a class="skip-link" href="#main-content">跳到主要内容</a>
       <header class="site-header">
         <div class="site-header-inner">
           <a class="brand" href="/" aria-label="Wuming 项目主页">
@@ -30,56 +32,60 @@
             </span>
           </a>
           <nav class="nav-links" aria-label="主导航">
-            <a class="nav-item" href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub ↗</a>
+            <a class="nav-item" href="#projects">项目</a>
+            <a class="nav-item" href="/tools/">工具箱</a>
+            <a class="nav-item" href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg></a>
           </nav>
         </div>
       </header>
 
-      <main class="page-width">
+      <main id="main-content" class="page-width" tabindex="-1">
         <section class="hero">
-          <p class="eyebrow">WUMING / 项目主页</p>
+          <div class="portal-hero-copy">
           <h1>一些小项目，<br /><span>都在这里。</span></h1>
           <p class="hero-text">
             这里是 Wuming 的个人项目入口。下面每个项目独立部署在本站的子路径下，打开链接即可使用，无需安装或注册。
           </p>
+          <a class="button primary" href="#projects">探索项目 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
+          </div>
+          <div class="portal-signature" aria-hidden="true"><span>W</span><small>Made for the browser.</small></div>
         </section>
 
-        <section class="projects" aria-labelledby="projects-title">
+        <section id="projects" class="projects" aria-labelledby="projects-title">
           <div class="section-heading">
-            <h2 id="projects-title">项目</h2>
-            <span class="project-count">2 个项目</span>
+            <h2 id="projects-title">小工具，解决实际问题。</h2>
+            <span class="project-count">2 个项目 / 持续更新</span>
           </div>
 
           <div class="project-grid">
-            <a class="project-card" href="/tools/">
+            <a class="project-card project-tools" href="/tools/">
               <div class="project-card-top">
-                <span class="project-icon">W</span>
-                <span class="project-path">/tools/</span>
+                <code class="project-path">/tools/</code>
+                <svg class="project-arrow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12" /></svg>
               </div>
               <h3>Wuming Tools · 在线工具箱</h3>
               <p>
                 Markdown → Word、PDF ↔ Word、图片格式转换与高清增强、OCR 等浏览器端常用工具，打开即可使用，大部分处理在本地完成。
               </p>
-              <span class="project-link">打开工具箱 <span aria-hidden="true">→</span></span>
+              <div class="project-formats" aria-hidden="true"><span>DOCX</span><span>PDF</span><span>JSON</span><span>PNG</span><span>Base64</span></div>
+              <span class="project-link">打开工具箱 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
             </a>
 
-            <a class="project-card" href="/scan-transfer/">
+            <a class="project-card project-transfer" href="/scan-transfer/">
               <div class="project-card-top">
-                <span class="project-icon" aria-hidden="true">⇄</span>
-                <span class="project-path">/scan-transfer/</span>
+                <code class="project-path">/scan-transfer/</code>
+                <svg class="project-arrow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12" /></svg>
               </div>
               <h3>扫码即传 · 浏览器实时直传</h3>
               <p>
                 电脑选择文件生成二维码，手机扫码后在浏览器之间实时传输；无需登录，文件不落地云端，停止分享即失效。
               </p>
-              <span class="project-link">打开扫码即传 <span aria-hidden="true">→</span></span>
+              <div class="transfer-devices" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4h18v13H3zM8 21h8m-4-4v4" /></svg><span class="transfer-connector"></span><svg width="24" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M10 18h4" /></svg></div>
+              <span class="project-link">打开扫码即传 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
             </a>
 
-            <div class="project-card project-card-placeholder">
-              <div class="project-card-top">
-                <span class="project-icon project-icon-muted" aria-hidden="true">＋</span>
-                <span class="project-path">/…/</span>
-              </div>
+            <div class="project-next">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
               <h3>更多项目</h3>
               <p>新的子项目会陆续添加到这里，统一挂在 <code>wxwuming.github.io/&lt;项目名&gt;/</code> 下。</p>
             </div>
@@ -89,7 +95,7 @@
 
       <footer class="site-footer">
         <div class="site-footer-inner page-width">
-          <span>© <span id="year">2026</span> Wuming</span>
+          <div class="footer-brand"><span class="footer-mark">W</span><span>© <span id="year">2026</span> Wuming</span></div>
           <a href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
       </footer>

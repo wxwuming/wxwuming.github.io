@@ -63,6 +63,21 @@ PeerJS 官方公共服务无需个人账号，客户端沿用官方默认的 STU
 
 以上功能均在浏览器执行，无需独立服务器或外部转换接口。
 
+## 视觉系统与界面模块
+
+页面沿用 Wuming 的墨绿与荧光绿，以暖白背景、明确的字号层级和列表分隔线组织内容。强调色用于品牌、主要入口和选中状态；工具工作区优先保证扫描效率和表单可读性。手机端工具目录默认收起，可通过「切换工具」展开。
+
+- `shared/styles/`：跨门户、工具箱与扫码即传共用的设计变量、基础控件和页头页脚；不依赖 Vue。
+- `src/styles.css`：工具站样式入口，按职责导入样式。
+- `src/styles/home.css`、`workspace.css`、`search.css`：首页、工具工作区和搜索界面。
+- `src/styles/controls.css`：工具组件共用的输入、上传、编辑器与结果展示。
+- `src/styles/tool-utilities.css`、`media-tools.css`：文本/数据类和媒体类工具的专属布局。
+- `src/constants/ui.ts`：快捷工具、键盘操作与弹层焦点范围常量。
+- `src/utils/toolCatalog.ts`：复用工具目录的搜索、标识解析和链接生成；新增工具查询逻辑应先检查此模块。
+- `src/utils/domTarget.ts`：复用可编辑事件目标判断，避免快捷键打断输入。
+
+依赖方向为「页面 / 组件 → 目录查询与交互常量 → 工具目录」，样式依赖方向为「页面样式 → 共享设计变量」。目录仍由 `src/data/tools.ts` 提供，收藏和最近使用仍由 `src/services/toolPreferences.ts` 管理。
+
 ## 本地开发
 
 ```bash

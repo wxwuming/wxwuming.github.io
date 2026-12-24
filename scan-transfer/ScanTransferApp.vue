@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { TransferRoutePath } from '../src/features/scan-transfer/navigation/constants'
+import { focusMainContent } from '../src/utils/domTarget'
 
 const route = useRoute()
 const receiving = computed(
@@ -13,6 +14,7 @@ const receiving = computed(
 
 <template>
   <div class="site-shell">
+    <a class="skip-link" href="#main-content" @click.prevent="focusMainContent">跳到主要内容</a>
     <header class="site-header">
       <div class="site-header-inner">
         <RouterLink class="brand" to="/" aria-label="扫码即传首页">
@@ -31,7 +33,7 @@ const receiving = computed(
       </div>
     </header>
 
-    <main class="page-width scan-transfer-page" :class="{ 'is-receive': receiving }">
+    <main id="main-content" class="page-width scan-transfer-page" :class="{ 'is-receive': receiving }" tabindex="-1">
       <RouterView />
     </main>
 

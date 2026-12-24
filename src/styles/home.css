@@ -28,7 +28,7 @@
 .console-icon { display: grid; place-items: center; color: var(--accent); transition: color var(--motion-fast); }
 .console-item-copy { display: grid; gap: 2px; padding-block: 10px; }
 .console-name { color: var(--on-dark); font-size: 13px; font-weight: 650; }
-.console-item-copy small { color: var(--muted-on-dark); font-size: 10px; }
+.console-item-copy small { color: var(--muted-on-dark); font-size: 11px; }
 .console-arrow { color: var(--muted-on-dark); transition: color var(--motion-fast), transform var(--motion-normal) var(--ease-out); }
 .console-item:hover .console-name, .console-item:hover .console-icon, .console-item:hover small, .console-item:hover .console-arrow,
 .console-item:focus-visible .console-name, .console-item:focus-visible .console-icon, .console-item:focus-visible small, .console-item:focus-visible .console-arrow { color: var(--ink); }
@@ -49,8 +49,8 @@
 .category-tool-list a { min-height: 67px; padding-block: var(--space-2); display: grid; grid-template-columns: 24px minmax(0, 1fr) 14px; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line); }
 .category-tool-icon, .recent-tool-icon { display: grid; place-items: center; color: var(--muted); }
 .category-tool-list a > span:nth-child(2), .recent-tool > span:nth-child(2) { min-width: 0; display: grid; gap: var(--space-1); }
-.category-tool-list strong, .recent-tool strong { font-size: 12px; font-weight: 650; }
-.category-tool-list small, .recent-tool small { color: var(--muted); font-size: 10px; }
+.category-tool-list strong, .recent-tool strong { font-size: 13px; font-weight: 650; }
+.category-tool-list small, .recent-tool small { color: var(--muted); font-size: 11px; }
 .category-tool-list a > svg { color: var(--muted); transition: color var(--motion-fast), transform var(--motion-normal) var(--ease-out); }
 .category-tool-list a:hover > svg { color: var(--ink); transform: translateX(4px); }
 .category-tool-list a:hover .category-tool-icon { color: var(--accent-ink); }
@@ -107,8 +107,7 @@
   .category-card-head h3 { font-size: 16px; }
   .category-tool-list a { grid-template-columns: minmax(0, 1fr) 12px; gap: var(--space-1); }
   .category-tool-list a .category-tool-icon { display: none; }
-  .category-tool-list strong { font-size: 11px; }
-  .category-tool-list small { font-size: 10px; overflow-wrap: anywhere; }
+  .category-tool-list small { overflow-wrap: anywhere; }
   .recent-heading { flex-wrap: wrap; gap: var(--space-2); }
   .recent-tools { grid-template-columns: 1fr; }
   .trust-section { grid-template-columns: 1fr; padding: var(--space-6); margin-bottom: var(--space-12); gap: var(--space-6); }

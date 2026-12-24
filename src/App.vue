@@ -1,18 +1,22 @@
+<!-- 工具站应用外壳：共享导航、路由切换、全局搜索与页脚。 -->
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import CommandPalette from './components/CommandPalette.vue'
 import IconGlyph from './components/IconGlyph.vue'
+import { focusMainContent } from './utils/domTarget'
 
-const commandPalette = ref<{ openPalette: () => void } | null>(null)
+const commandPalette = ref<InstanceType<typeof CommandPalette> | null>(null)
 
-function openCommandPalette() {
+/** @returns 无返回值，通过导航按钮打开全局工具搜索。 */
+function openCommandPalette(): void {
   commandPalette.value?.openPalette()
 }
 </script>
 
 <template>
   <div class="site-shell">
+    <a class="skip-link" href="#main-content" @click.prevent="focusMainContent">跳到主要内容</a>
     <header class="site-header">
       <div class="site-header-inner">
         <RouterLink class="brand" to="/" aria-label="Wuming Tools 首页">
@@ -39,8 +43,12 @@ function openCommandPalette() {
       </div>
     </header>
 
-    <main>
-      <RouterView />
+    <main id="main-content" tabindex="-1">
+      <RouterView v-slot="{ Component, route }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
     </main>
 
     <footer class="site-footer">
@@ -54,7 +62,7 @@ function openCommandPalette() {
         </div>
         <div class="footer-meta">
           <span>© {{ new Date().getFullYear() }} Wuming</span>
-          <a href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a href="https://github.com/wxwuming" target="_blank" rel="noreferrer">GitHub <IconGlyph name="arrow" :size="13" /></a>
         </div>
       </div>
     </footer>

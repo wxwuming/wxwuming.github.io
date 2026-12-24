@@ -1,0 +1,46 @@
+/* 全站动效：品牌强调的一次性笔触、页面连续性和操作反馈；无常驻循环动画。 */
+@keyframes brand-stroke {
+  from { transform: scaleX(.08); }
+  to { transform: scaleX(1); }
+}
+@keyframes workbench-open {
+  from { clip-path: inset(0 0 7% 0 round var(--radius-lg)); transform: translateY(10px); }
+  to { clip-path: inset(0 round var(--radius-lg)); transform: translateY(0); }
+}
+@keyframes signature-settle {
+  from { transform: rotate(-1deg); }
+  to { transform: rotate(-5deg); }
+}
+@keyframes favorite-confirm {
+  40% { transform: scale(1.22) rotate(-8deg); }
+  to { transform: scale(1) rotate(0); }
+}
+.hero h1 span::after { animation: brand-stroke var(--motion-feature) var(--ease-out) both; }
+.utility-console { animation: workbench-open var(--motion-feature) var(--ease-out) both; }
+.portal-signature { animation: signature-settle var(--motion-feature) var(--ease-out) both; }
+.workspace-favorite.active svg, .command-favorite-button.active svg { animation: favorite-confirm var(--motion-enter) var(--ease-out); }
+.page-enter-active, .workspace-enter-active { transition: opacity var(--motion-normal) var(--ease-out), transform var(--motion-normal) var(--ease-out); }
+.page-leave-active, .workspace-leave-active { transition: opacity var(--motion-fast); }
+.page-enter-from, .workspace-enter-from { opacity: .25; transform: translateY(6px); }
+.page-leave-to, .workspace-leave-to { opacity: .25; }
+.search-enter-active { transition: opacity var(--motion-fast), transform var(--motion-normal) var(--ease-out); }
+.search-leave-active { transition: opacity var(--motion-fast); }
+.search-enter-from { opacity: 0; transform: translateY(-4px); }
+.search-leave-to { opacity: 0; }
+.command-enter-active, .command-leave-active { transition: opacity var(--motion-normal); }
+.command-enter-active .command-dialog { transition: transform var(--motion-enter) var(--ease-out); }
+.command-leave-active .command-dialog { transition: transform var(--motion-fast); }
+.command-enter-from, .command-leave-to { opacity: 0; }
+.command-enter-from .command-dialog { transform: translateY(-12px) scale(.985); }
+.command-leave-to .command-dialog { transform: translateY(-4px); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .project-card:hover .transfer-connector::after { transform: translateX(28px); transition: transform var(--motion-enter) var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: 80ms !important; }
+  .page-enter-from, .workspace-enter-from, .search-enter-from, .command-enter-from .command-dialog, .command-leave-to .command-dialog { transform: none; }
+  .console-item::before { transition-property: opacity; transform: none; opacity: 0; }
+  .console-item:hover::before, .console-item:focus-visible::before { opacity: 1; }
+  .console-item:hover .console-arrow, .console-item:focus-visible .console-arrow, .category-tool-list a:hover > svg, .tool-menu-item:hover .tool-menu-arrow, .project-card:hover .project-arrow, .project-card:hover .project-link svg { transform: none; }
+}

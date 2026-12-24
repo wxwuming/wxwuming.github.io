@@ -8,3 +8,4 @@
 @import './styles/search.css';
 @import './styles/tool-utilities.css';
 @import './styles/media-tools.css';
+@import '../shared/styles/motion.css';

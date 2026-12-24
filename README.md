@@ -68,15 +68,19 @@ PeerJS 官方公共服务无需个人账号，客户端沿用官方默认的 STU
 页面沿用 Wuming 的墨绿与荧光绿，以暖白背景、明确的字号层级和列表分隔线组织内容。强调色用于品牌、主要入口和选中状态；工具工作区优先保证扫描效率和表单可读性。手机端工具目录默认收起，可通过「切换工具」展开。
 
 - `shared/styles/`：跨门户、工具箱与扫码即传共用的设计变量、基础控件和页头页脚；不依赖 Vue。
+- `shared/styles/motion.css`：首页品牌笔触、快捷工作台展开、页面/工具切换、搜索弹层与收藏反馈；动效使用 CSS 和 Vue 内置 Transition，不引入动画依赖，不运行常驻循环。系统开启减少动态效果时取消空间位移，保留简短的颜色与透明度反馈。
 - `src/styles.css`：工具站样式入口，按职责导入样式。
 - `src/styles/home.css`、`workspace.css`、`search.css`：首页、工具工作区和搜索界面。
 - `src/styles/controls.css`：工具组件共用的输入、上传、编辑器与结果展示。
 - `src/styles/tool-utilities.css`、`media-tools.css`：文本/数据类和媒体类工具的专属布局。
 - `src/constants/ui.ts`：快捷工具、键盘操作与弹层焦点范围常量。
 - `src/utils/toolCatalog.ts`：复用工具目录的搜索、标识解析和链接生成；新增工具查询逻辑应先检查此模块。
-- `src/utils/domTarget.ts`：复用可编辑事件目标判断，避免快捷键打断输入。
+- `src/utils/domTarget.ts`：复用可编辑事件目标判断和主要内容聚焦，避免快捷键打断输入或跳转链接修改哈希路由。
+- `src/constants/site.ts`：站点标题、说明和元信息属性常量；工具切换保留视口位置，浏览器前进后退恢复历史滚动位置。
 
 依赖方向为「页面 / 组件 → 目录查询与交互常量 → 工具目录」，样式依赖方向为「页面样式 → 共享设计变量」。目录仍由 `src/data/tools.ts` 提供，收藏和最近使用仍由 `src/services/toolPreferences.ts` 管理。
+
+门户通过 `/shared/styles/` 引用相同的样式源；工具箱与扫码即传由 Vite 打包共享样式。部署工作流会将共享 CSS 复制到 `dist/shared/styles/`，静态预览整站时也需要包含此目录。全局搜索支持 Ctrl/Command K、方向键、Enter、Esc 和 Tab 焦点循环，关闭后恢复原控件焦点。
 
 ## 本地开发
 

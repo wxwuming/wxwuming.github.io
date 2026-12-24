@@ -1,6 +1,11 @@
 /* 扫码即传独立项目页面容器：发送端双栏、通用接收端紧凑单栏，窄屏按内容堆叠。 */
 .scan-transfer-page { max-width: 1020px; padding: 44px 0 72px; }
 .scan-transfer-page.is-receive { max-width: 760px; padding-top: 28px; }
+.scan-transfer-page > .tool-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.scan-transfer-page .transfer-navigation { gap: var(--space-2); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.scan-transfer-page .transfer-navigation-item.router-link-exact-active { background: var(--accent); color: var(--ink); }
+.scan-transfer-page .scan-transfer-drop { transition: background var(--motion-fast), border-color var(--motion-fast); }
+.scan-transfer-page .scan-transfer-drop:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
 
 @media (max-width: 640px) {
   .scan-transfer-page { padding: 24px 0 48px; }

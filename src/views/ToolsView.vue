@@ -88,11 +88,20 @@ async function setActiveTool(toolId: ToolId): Promise<void> {
 
 /** @param toolId 用户选择的工具标识。 @returns 工作区及路由更新完成的 Promise。 */
 async function selectTool(toolId: ToolId): Promise<void> {
+  const revealWorkspace = sidebarExpanded.value
   sidebarExpanded.value = false
   await setActiveTool(toolId)
   if (route.query.tool !== toolId) {
     const query: LocationQueryRaw = { ...route.query, tool: toolId }
     await router.replace({ query })
+  }
+  if (revealWorkspace) {
+    requestAnimationFrame(
+      /** @returns 无返回值，收起手机目录后聚焦当前工具，避免焦点留在隐藏按钮中。 */
+      () => {
+        workspaceRef.value?.focus({ preventScroll: true })
+        workspaceRef.value?.scrollIntoView({ block: 'start' })
+      })
   }
 }
 
@@ -172,6 +181,7 @@ onBeforeUnmount(
       <div
         ref="workspaceRef"
         class="tool-workspace"
+        tabindex="-1"
         :style="workspaceMinHeight ? { minHeight: `${workspaceMinHeight}px` } : undefined"
       >
         <div class="workspace-toolbar" aria-live="polite">
@@ -194,7 +204,9 @@ onBeforeUnmount(
             </button>
           </div>
         </div>
-        <component :is="toolComponents[activeTool]" :key="activeTool" />
+        <Transition name="workspace" mode="out-in">
+          <component :is="toolComponents[activeTool]" :key="activeTool" />
+        </Transition>
       </div>
     </div>
   </section>

@@ -13,10 +13,10 @@ function selectLink(event: FocusEvent): void {
 </script>
 
 <template>
-  <section class="transfer-result" aria-label="扫码连接接收端">
+  <section class="transfer-result" aria-label="接收链接与二维码">
     <template v-if="transfer.state.shareUrl">
-      <h3>用手机扫码接收</h3>
-      <p class="transfer-result-description">扫码打开接收页，确认文件后开始传输。持有链接的人可以连接接收。</p>
+      <h3>扫码或打开链接接收</h3>
+      <p class="transfer-result-description">手机可扫码，电脑可打开下方链接。确认文件后开始传输，持有链接的人可以连接接收。</p>
       <img v-if="transfer.state.qrDataUrl" class="transfer-qr" :src="transfer.state.qrDataUrl" alt="扫码连接发送端的接收二维码" width="320" height="320" />
       <div v-else class="transfer-qr-placeholder"><p>接收链接已就绪，正在准备二维码。</p><button class="button ghost" type="button" @click="transfer.generateQrCode">重新生成二维码</button></div>
       <p class="transfer-session-label">当前页面在线时有效</p>
@@ -30,8 +30,8 @@ function selectLink(event: FocusEvent): void {
     </template>
     <div v-else class="transfer-result-empty">
       <IconGlyph name="qr" :size="38" />
-      <h3>{{ transfer.state.phase === TransferPhase.Connecting ? '正在准备接收链接…' : '二维码会出现在这里' }}</h3>
-      <p>选择文件并生成二维码，手机即可扫码连接。</p>
+      <h3>{{ transfer.state.phase === TransferPhase.Connecting ? '正在准备接收链接…' : '分享链接与二维码会出现在这里' }}</h3>
+      <p>选好文件并生成分享，让对方扫码或打开链接接收。</p>
     </div>
   </section>
 </template>

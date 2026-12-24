@@ -41,10 +41,17 @@ test('扫码即传：独立项目路由区分发送页与接收页',
       () => server.close())
     const { default: view } = await server.ssrLoadModule('/src/features/scan-transfer/ScanTransferTool.vue')
     const sending = await renderTransfer(view, '/')
-    assert.ok(sending.includes('生成接收二维码'))
+    assert.ok(sending.includes('生成分享链接与二维码'))
+    assert.ok(sending.includes('电脑和手机都能发送'))
+    assert.ok(sending.includes('aria-label="文件收发"'))
     assert.ok(!sending.includes('scan-transfer-receive-heading'))
+    const entry = await renderTransfer(view, '/receive')
+    assert.ok(entry.includes('粘贴发送端的接收链接'))
+    assert.ok(entry.includes('连接发送端'))
+    assert.ok(!entry.includes('等待重新连接'))
     const receiving = await renderTransfer(view, `/receive?receive=sender-test&key=${crypto.randomUUID()}`)
     assert.match(receiving, /<h1[^>]*>接收文件<\/h1>/)
+    assert.ok(!receiving.includes('粘贴发送端的接收链接'))
   })
 
 test('扫码即传：工具箱目录不再包含该工具，旧地址映射到独立项目',

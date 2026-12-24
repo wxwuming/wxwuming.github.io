@@ -2,11 +2,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { TransferRoutePath } from '../src/features/scan-transfer/navigation/constants'
 
 const route = useRoute()
 const receiving = computed(
-  /** @returns 是否展示紧凑的手机接收布局。 */
-  () => route.query.receive !== undefined || route.query.key !== undefined)
+  /** @returns 是否展示紧凑的通用接收布局。 */
+  () => route.path === TransferRoutePath.Receive || route.query.receive !== undefined || route.query.key !== undefined)
 </script>
 
 <template>

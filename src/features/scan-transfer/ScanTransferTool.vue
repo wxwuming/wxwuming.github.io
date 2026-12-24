@@ -4,6 +4,9 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import ScanTransferSender from './ScanTransferSender.vue'
 import ScanTransferReceive from './ScanTransferReceive.vue'
+import ScanTransferReceiveEntry from './ScanTransferReceiveEntry.vue'
+import TransferNavigation from './TransferNavigation.vue'
+import { TransferRoutePath } from './navigation/constants'
 
 const route = useRoute()
 const receiving = computed(
@@ -15,7 +18,9 @@ const receiverKey = computed(
 </script>
 
 <template>
+  <TransferNavigation v-if="!receiving" />
   <ScanTransferReceive v-if="receiving" :key="receiverKey" :peer-id="route.query.receive" :token="route.query.key" />
+  <ScanTransferReceiveEntry v-else-if="route.path === TransferRoutePath.Receive" />
   <ScanTransferSender v-else />
 </template>
 

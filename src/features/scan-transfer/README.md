@@ -6,6 +6,8 @@
 
 页面沿用既有工具工作区的浅色、绿色强调、按钮与图标。发送端按文件选择、分享动作、二维码的顺序组织；接收链接直接展示单列文件面板，以“接收文件”为主标题，隐藏工具箱简介、目录和工作区工具栏，让手机扫码后直接进入连接、确认、进度和保存流程。窄屏按阅读顺序堆叠。
 
+电脑和手机共用“发送文件 / 接收文件”入口。默认发送页不限定设备；无配对参数的 `#/receive` 提供接收链接粘贴表单，只接受当前站点、当前子项目且配对字段完整唯一的链接。电脑互传、手机传电脑均可由发送端分享链接后，在接收设备打开或粘贴链接。带配对信息的旧接收链接保持原行为。
+
 双方需在传输期间保持页面打开。链接只对应当前在线会话，停止分享或关闭发送页面后失效，不提供临时云端文件留存，也不依赖服务端定时删除。已经接收完成的文件保存在接收页面的本地 Blob 中，保存前需保持接收页面打开。
 
 ## 架构与模块职责
@@ -25,6 +27,8 @@ scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTo
 | --- | --- |
 | `scan-transfer/ScanTransferApp.vue`、`router.ts` | 独立子项目外壳与哈希路由（`#/` 发送页、`#/receive` 接收页），导航指向门户与工具箱 |
 | `ScanTransferTool.vue` | 根据哈希路由选择角色；配对地址变化时重建接收页面 |
+| `TransferNavigation.vue`、`ScanTransferReceiveEntry.vue` | 通用收发入口、粘贴并校验接收链接后进入配对 |
+| `navigation/constants.ts` | 收发路由路径与名称，供链接、路由和导航共用 |
 | `ScanTransferSender.vue` | 单文件选择/拖放、生成分享、发送确认进度、停止分享 |
 | `ScanTransferReceive.vue` | 自动建立连接、展示文件声明、主动开始接收、保存附件 |
 | `ScanTransferResult.vue` | 接收链接、二维码、复制链接和保存二维码 |
@@ -36,7 +40,7 @@ scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTo
 | `protocol/receiver.ts` | 接收确认、序号与长度校验、组装完整附件、取消时释放缓存 |
 | `protocol/pending.ts` | 单个窗口的确认等待与超时释放 |
 | `protocol/validation.ts` | 配对地址、文件名、文件容量、消息字段和版本边界 |
-| `protocol/invite.ts` | 保留项目路径（`/scan-transfer/`）的哈希路由接收链接（`#/receive`） |
+| `protocol/invite.ts` | 保留项目路径的接收链接生成与同项目粘贴链接校验 |
 | `protocol/constants.ts` | 协议版本、消息种类、容量、窗口与超时 |
 | `viewConstants.ts` | 页面角色、交互阶段与二维码规格 |
 | `types/` | 按协议、通道、公共信令和页面状态分层的稳定类型 |
@@ -72,6 +76,7 @@ scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTo
 - `tests/scanTransferP2p.test.mjs`：接收确认前无正文、跨窗口中文文件的逐字节一致性、空文件、未确认时的窗口上限、取消断连、未知/非法消息、超时、容量和配对凭证、独立项目 `/scan-transfer/` 路径链接。
 - `tests/scanTransferLifecycle.test.mjs`：完整结果在信令结束后仍可保存、信令掉线后当前接收继续、信令网络错误分类，以及未打开的握手在停止时立即拒绝并清理监听器。
 - `tests/scanTransferRoute.test.mjs`：扫码即传独立路由的发送/接收页面服务端渲染，工具箱目录不再包含该工具，旧地址映射到 `/scan-transfer/`。
+- `tests/scanTransferInvite.test.mjs`：接收链接往返、同站点和项目边界、错误路由、缺失/重复/非法配对参数。
 
 `npm run build` 校验前端 TypeScript（覆盖 `src/` 与 `scan-transfer/`）并生成完全静态产物；Pages 工作流先运行测试，再构建并发布。
 
@@ -87,7 +92,8 @@ scan-transfer/ScanTransferApp.vue → scan-transfer/router.ts → ScanTransferTo
 | 收藏与最近使用 | `src/services/toolPreferences.ts` |
 | 消息固定值、容量与时间边界 | `protocol/constants.ts` |
 | 文件名、文件声明、配对凭证、消息校验 | `protocol/validation.ts` |
-| 接收链接生成 | `protocol/invite.ts` |
+| 接收链接生成与粘贴链接校验 | `protocol/invite.ts` |
+| 收发路由路径与名称 | `navigation/constants.ts` |
 | 公共信令身份、握手超时与取消 | `transport/publicPeer.ts` |
 | PeerJS 数据消息适配与监听器释放 | `transport/peerConnection.ts` |
 | 可替换可靠通道 | `types/transport.ts` 的 `TransferConnection` |

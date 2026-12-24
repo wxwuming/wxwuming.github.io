@@ -97,9 +97,9 @@ export function useScanTransfer(input?: TransferReceiverInput): ScanTransferCont
       /** @param bytes 接收者确认的字节数。 @returns 无返回值。 */
       onProgress(bytes) { if (current === generation) state.transferredBytes = bytes },
       /** @returns 无返回值。 */
-      onComplete() { finish(); state.notice = '对方已完整接收文件。保持分享可供下一台设备扫码。' },
+      onComplete() { finish(); state.notice = '对方已完整接收文件。保持分享可供下一台设备连接。' },
       /** @returns 无返回值。 */
-      onCancel() { finish(); state.notice = '对方已取消接收，可以重新扫码。' },
+      onCancel() { finish(); state.notice = '对方已取消接收，可以重新连接。' },
       /** @param cause 当前设备传输失败。 @returns 无返回值。 */
       onError(cause) { finish(cause) },
     })

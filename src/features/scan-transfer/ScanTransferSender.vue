@@ -37,12 +37,12 @@ function handleDrop(event: DragEvent): void {
 <template>
   <div class="tool-panel scan-transfer-tool">
     <div class="tool-title-row">
-      <div><h2>扫码即传</h2><p>电脑选文件，手机扫码连接，双方在线实时传输。</p></div>
+      <div><h2>发送文件</h2><p>电脑和手机都能发送，对方扫码或打开链接即可接收。</p></div>
       <span class="privacy-chip">WebRTC 实时直传</span>
     </div>
 
     <p class="scan-transfer-session-note">传输期间请保持双方页面打开，避免设备休眠。单文件最大 {{ MAX_TRANSFER_SIZE_LABEL }}。</p>
-    <p v-if="state.loopbackAddress && state.shareUrl" class="scan-transfer-warning">当前二维码指向本机开发地址，手机无法访问。请在部署后的 HTTPS 网站生成二维码。</p>
+    <p v-if="state.loopbackAddress && state.shareUrl" class="scan-transfer-warning">当前分享指向本机开发地址，其他设备无法访问。请在部署后的 HTTPS 网站生成分享。</p>
 
     <div class="scan-transfer-layout">
       <section class="scan-transfer-upload" aria-label="选择并分享文件">
@@ -51,7 +51,7 @@ function handleDrop(event: DragEvent): void {
           @dragover.prevent="isDragging = canSelect" @dragleave.prevent="isDragging = false" @drop.prevent="handleDrop">
           <input type="file" :disabled="!canSelect" aria-label="选择要传输的文件" @change="chooseFile" />
           <IconGlyph name="document" :size="30" />
-          <strong>{{ state.file ? '文件已选择' : '拖入文件，或点击选择' }}</strong>
+          <strong>{{ state.file ? '文件已选择' : '点击选择文件，或拖入文件' }}</strong>
           <span>{{ canSelect ? '支持文档、图片、视频、压缩包等文件' : '停止当前分享后，可以选择新文件' }}</span>
         </label>
         <div v-if="state.file" class="scan-transfer-file" aria-live="polite">
@@ -61,10 +61,10 @@ function handleDrop(event: DragEvent): void {
         <p v-if="state.file && state.file.size > LARGE_TRANSFER_WARNING_BYTES" class="scan-transfer-warning">文件较大，接收方需要在浏览器内存中组装完整文件。手机内存不足时可能中断，建议使用内存充足的设备并保持页面在前台。</p>
 
         <TransferProgress v-if="state.phase === TransferPhase.Transferring && state.file" label="正在发送，等待对方确认" :bytes="state.transferredBytes" :total="state.file.size" :completed="false" />
-        <p v-if="state.phase === TransferPhase.Connected" class="scan-transfer-status" role="status">手机已连接，等待对方点击“接收文件”。</p>
+        <p v-if="state.phase === TransferPhase.Connected" class="scan-transfer-status" role="status">接收端已连接，等待对方点击“接收文件”。</p>
         <div class="scan-transfer-actions">
           <button v-if="canSelect || state.phase === TransferPhase.Connecting" class="button primary" type="button" :disabled="!state.file || state.phase === TransferPhase.Connecting" @click="transfer.createShare">
-            {{ state.phase === TransferPhase.Connecting ? '正在连接公共配对服务…' : '生成接收二维码' }}
+            {{ state.phase === TransferPhase.Connecting ? '正在连接公共配对服务…' : '生成分享链接与二维码' }}
           </button>
           <button v-if="!canSelect" class="button ghost" type="button" @click="transfer.stop">{{ state.phase === TransferPhase.Transferring ? '停止传输与分享' : '停止分享' }}</button>
         </div>
